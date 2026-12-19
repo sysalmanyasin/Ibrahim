@@ -6,7 +6,7 @@ import jwt
 
 import auth
 
-BODY = {"message": "assalamu alaikum", "conversation_id": "t1"}
+BODY = {"message": "assalamu alaikum"}
 
 
 def _bearer(token):
@@ -74,4 +74,6 @@ def test_chat_works_for_owner_on_live_device(client, owner_token):
     token, _, _ = owner_token
     r = client.post("/chat", json=BODY, headers=_bearer(token))
     assert r.status_code == 200
-    assert r.json() == {"reply": "hello owner", "conversation_id": "t1"}
+    body = r.json()
+    assert body["reply"] == "hello owner"
+    uuid.UUID(body["conversation_id"])  # a real conversation id

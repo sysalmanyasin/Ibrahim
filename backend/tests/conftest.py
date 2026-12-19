@@ -13,12 +13,35 @@ from fastapi.testclient import TestClient
 
 
 class FakeDB:
-    """Just enough of db.py for the auth dependency: a devices table."""
+    """Just enough of db.py for the backend: devices, conversations, messages."""
 
     def __init__(self):
         self.devices = []
+        self.conversations = []
+        self.messages = []
         self.audits = []
+        self._next_message_id = 1
 
+    def _table(self, name):
+        tables = {"devices": self.devices, "conversations": self.conversations,
+                  "messages": self.messages}
+        assert name in tables, f"unexpected table {name}"
+        return tables[name]
+
+    @staticmethod
+    def _matches(row, filters):
+        for key, cond in filters.items():
+            if cond.startswith("eq."):
+                if str(row[key]) != cond[3:]:
+                    return False
+            elif cond == "is.null":
+                if row[key] is not None:
+                    return False
+            else:
+                raise AssertionError(f"unsupported filter {key}={cond}")
+        return True
+
+    # --- test helpers -----------------------------------------------------
     def add_device(self, user_id, revoked=False):
         device_id = str(uuid.uuid4())
         self.devices.append({
@@ -27,18 +50,50 @@ class FakeDB:
         })
         return device_id
 
+    def add_conversation(self, user_id, updated_at="2020-01-01T00:00:00+00:00"):
+        conversation_id = str(uuid.uuid4())
+        self.conversations.append({
+            "id": conversation_id, "user_id": str(user_id),
+            "title": None, "updated_at": updated_at,
+        })
+        return conversation_id
+
+    def add_message(self, conversation_id, role, content):
+        self.insert("messages", {
+            "conversation_id": conversation_id, "role": role, "content": content,
+        })
+
+    def messages_of(self, conversation_id):
+        rows = [m for m in self.messages if m["conversation_id"] == conversation_id]
+        return sorted(rows, key=lambda m: m["id"])
+
+    # --- the db.py surface the backend uses -------------------------------
     def select(self, table, params):
-        assert table == "devices", f"unexpected table {table}"
-        rows = self.devices
-        for key, cond in params.items():
-            if key == "select":
-                continue
-            if cond.startswith("eq."):
-                rows = [r for r in rows if r[key] == cond[3:]]
-            elif cond == "is.null":
-                rows = [r for r in rows if r[key] is None]
-            else:
-                raise AssertionError(f"unsupported filter {key}={cond}")
+        params = dict(params)
+        params.pop("select", None)
+        order = params.pop("order", None)
+        limit = params.pop("limit", None)
+        rows = [r for r in self._table(table) if self._matches(r, params)]
+        if order:
+            column, direction = order.split(".")
+            rows = sorted(rows, key=lambda r: r[column], reverse=(direction == "desc"))
+        if limit is not None:
+            rows = rows[: int(limit)]
+        return [dict(r) for r in rows]
+
+    def insert(self, table, row):
+        for r in (row if isinstance(row, list) else [row]):
+            r = dict(r)
+            if table == "messages":
+                assert r["role"] in ("user", "assistant"), "role check constraint"
+                r["id"] = self._next_message_id
+                self._next_message_id += 1
+            self._table(table).append(r)
+
+    def update(self, table, filters, values):
+        rows = [r for r in self._table(table) if self._matches(r, filters)]
+        for r in rows:
+            r.update(values)
         return [dict(r) for r in rows]
 
     def audit(self, event_type, user_id=None, device_id=None, detail=None):
@@ -50,6 +105,8 @@ def fake_db(monkeypatch):
     import db
     f = FakeDB()
     monkeypatch.setattr(db, "select", f.select)
+    monkeypatch.setattr(db, "insert", f.insert)
+    monkeypatch.setattr(db, "update", f.update)
     monkeypatch.setattr(db, "audit", f.audit)
     return f
 
@@ -59,11 +116,16 @@ def client(fake_db, monkeypatch, tmp_path):
     import main
     import usage
     monkeypatch.setattr(usage, "PATH", str(tmp_path / "usage.json"))
-    monkeypatch.setattr(
-        main, "generate_reply", lambda history, system: ("hello owner", 7)
-    )
-    main.histories.clear()
-    return TestClient(main.app)
+    calls = []
+
+    def fake_reply(history, system):
+        calls.append([dict(m) for m in history])
+        return "hello owner", 7
+
+    monkeypatch.setattr(main, "generate_reply", fake_reply)
+    test_client = TestClient(main.app)
+    test_client.provider_calls = calls  # what the model was sent, per request
+    return test_client
 
 
 @pytest.fixture

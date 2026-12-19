@@ -67,7 +67,8 @@
 - [ ] Verify the AI Studio billing tier shows paid (Tier 1 / Prepay) for Ibrahim-AI. Fake data only until confirmed.
 - [ ] Revoke the GitHub PAT that was pasted into chat on 19 Dec 2026, if not already done.
 - [x] Phase 2.4a done on branch `feature/ibrahim-v2` (19 Dec 2026): `/chat` now requires `require_owner`; 9 automated tests pass. Not yet merged to `main`.
-- [ ] Next up: Phase 2.4b. Move conversations from memory to the database (`conversations`, `messages`), then 2.5 (audit chat actions). Do not expose the backend publicly until the branch is merged.
+- [x] Phase 2.4b done on branch `feature/ibrahim-v2` (19 Dec 2026): conversations and messages are saved in Supabase (`backend/conversations.py`); 21 automated tests pass. Needs one live end-to-end check from Codespaces before merging (see session log).
+- [ ] Next up: Phase 2.5 (audit chat actions), 2.6 (auth endpoint tests), then merge `feature/ibrahim-v2` into `main` by pull request. Do not expose the backend publicly until it is merged.
 - [ ] DuaPharmaPlus integration (Phase 11) is planned only. Do not start it until the Phase 2 security work and Phase 3 approval engine are complete, and the DuaPharmaPlus source/API has been inspected.
 
 ---
@@ -97,9 +98,9 @@ Goal: only the owner can use the backend, and data is stored safely.
 - [x] 2.1 Create a Supabase project (free tier, development only, fake data).
 - [x] 2.2 Tables: `users`, `devices`, `conversations`, `messages`, `audit_events`.
 - [x] 2.3 Owner-only authentication (login, short-lived tokens, device registration).
-- [ ] 2.4 Protect every endpoint. Requests without a valid token are rejected. (2.4a done: `/chat` protected, `/health` stays public by design. 2.4b pending: database-backed conversations.)
-- [ ] 2.5 Audit log: record logins and actions, append-only. (Started: auth events are recorded and the table is append-only. Chat actions still to add.)
-- [ ] 2.6 Add basic automated tests for auth and access rules. (Started: `backend/tests/` covers `/chat` access with a mocked database. Still to add: login, refresh, revoke and reuse-detection tests.)
+- [x] 2.4 Protect every endpoint. Requests without a valid token are rejected. (2.4a: `/chat` protected, `/health` stays public by design. 2.4b: conversations saved in the database. API change: `conversation_id` is now optional and must be a UUID; omit it to start a new conversation, then send back the id returned.)
+- [ ] 2.5 Audit log: record logins and actions, append-only. (Started: auth events are recorded and the table is append-only. Chat actions still to add; log ids only, never message text.)
+- [ ] 2.6 Add basic automated tests for auth and access rules. (Started: `backend/tests/` covers `/chat` access and conversation storage with a mocked database. Still to add: login, refresh, revoke and reuse-detection tests.)
 Done when: an unauthenticated request is refused, a revoked device stops working, and conversations are saved in the database.
 
 ### Phase 3: Tasks, reminders and approvals
@@ -239,3 +240,4 @@ Done when: each enabled capability has passed its own acceptance tests and can b
 | 19 Dec 2026 | Phase 2.1 to 2.3 complete: Supabase Ibrahim-AI project, tables with RLS (backend key only), append-only audit_events, single-owner index, backend/db.py and backend/auth.py (/auth/login, /auth/refresh, /auth/me, /auth/devices, revoke). Verified with a scripted end-to-end test and audit rows. Learned: secret key goes on apikey header only; recovery email redirects to localhost:3000 so the password was reset with an admin script; GitHub connector was read-only so files were made with heredocs | Verify paid tier; Phase 2 step 2.4 |
 | 19 Dec 2026 | Added Phase 11 planning for a secure DuaPharmaPlus API integration. No pharmacy credentials, database access, schema changes or runtime integration were added. Kept Phase 11 implementation blocked on Phase 2 security and Phase 3 approvals. | Continue Phase 2.4; later inspect DuaPharmaPlus source/API read-only for Phase 11.1 |
 | 19 Dec 2026 | Started Ibrahim V2 integration. Assessed Jarvis (MIT) and nanoMuse (GPL-3.0-or-later); decision: take concepts only, no source copied from either. Created branch `feature/ibrahim-v2`. Phase 2.4a: added `backend/requirements.txt`, pytest setup with a fake database, 9 tests (7 failed before the fix, as intended), and protected `/chat` with `require_owner`. | Phase 2.4b: conversations in the database; then 2.5 audit for chat |
+| 19 Dec 2026 | Phase 2.4b: inspected the live Ibrahim-AI schema (read-only; RLS on, no policies, as designed). Rolled-back SQL check confirmed ordered bulk insert, the role check (`user`/`assistant` only) and client-supplied conversation ids. Added `backend/conversations.py`; `/chat` now loads the last 10 messages from the database, saves each question and answer in one request, filters every lookup by the owner's user id, and returns 404 for missing or foreign conversations. Nothing is saved if the AI call fails; usage is still counted if saving fails. 12 new tests (21 total). Not yet run against the real database through the backend. | Live check in Codespaces: login, two `/chat` calls with the returned id, confirm rows; then 2.5 |
