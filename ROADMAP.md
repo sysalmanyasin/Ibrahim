@@ -1,0 +1,159 @@
+# Ibrahim: Project State and Phased Plan
+
+> Read this file first in every new session. Update the "Current status" and "Session log" sections at the end of each session, then commit.
+
+**Product:** Ibrahim, a private, single-user personal AI assistant (native Android app + backend).
+**Owner:** Salman
+**Last updated:** 19 Dec 2026
+
+---
+
+## 1. Core rules (never break these)
+
+1. Islamic principles lead: halal/haram boundaries, amanah, honesty, family rights.
+2. Evidence before assertion: state uncertainty, separate fact from assumption.
+3. Human authority: Ibrahim never makes consequential decisions alone. Approval is required for important actions.
+4. Privacy by design: personal, family, health, finance and work data stay in separate domains.
+5. Least privilege: access only what a task needs.
+6. The AI model never grants itself permissions. Permissions are enforced by ordinary backend code.
+7. Secrets (API keys, tokens) never go in code, chat or screenshots. Use Codespaces secrets or server-side secret storage.
+8. Use fake data only until paid-tier privacy is confirmed. No real health, finance or workplace documents in development.
+9. Build small, test each step, commit working states.
+10. Keep costs near zero. Ask before adding any paid service.
+
+---
+
+## 2. Current environment (facts)
+
+| Item | Value |
+|---|---|
+| Code host | GitHub repo `Ibrahim` (check visibility; if public, keep it free of secrets and personal data) |
+| Dev machine | GitHub Codespaces (browser). Stop it after each session |
+| Backend | Python + FastAPI, file `backend/main.py`, endpoint `POST /chat` |
+| Run command | `cd backend && uvicorn main:app --reload` (port 8000, test at `/docs`) |
+| Packages | `fastapi`, `uvicorn`, `google-genai` |
+| AI provider | Google Gemini API via AI Studio |
+| Model | Set by env var `IBRAHIM_MODEL`, default `gemini-3.5-flash-lite` |
+| Secret | `GEMINI_API_KEY` stored as a Codespaces secret (repo access: this repo only) |
+| Google Cloud project | `Ibrahim-AI` (kept separate from the pharmacy project) |
+| Billing | Prepay, $25 credit added 18 Dec 2026, expires about Dec 2027. Auto-reload OFF. Do not close the billing account (credit would be forfeited) |
+| Phone | Samsung Galaxy A71, Android 13 |
+
+**Known gotchas**
+- Model names change often. If a 404 "model no longer available" error appears, list models and update `IBRAHIM_MODEL`.
+- Secrets load only when a Codespace starts. Restart it after adding or changing one.
+- Billing tier in AI Studio may show "Free" for a while after setup. Verify it reads a paid tier before sending anything sensitive.
+- On a phone, type JSON with straight quotes, or `/docs` returns 422.
+- The pharmacy project (DuaPharmaPlus) in Google Cloud is in use. Do not delete or reuse it.
+
+---
+
+## 3. Current status
+
+- [x] Phase 0: foundation working. `/chat` returns a Gemini reply (tested 19 Dec 2026).
+- [ ] Verify the AI Studio billing tier shows paid (Tier 1 / Prepay) for Ibrahim-AI.
+- [ ] Next up: Phase 1, step 1.1.
+
+---
+
+## 4. Phased plan
+
+Each phase has a goal, steps and a "done when" test. Do not start a phase until the previous one passes its test.
+
+### Phase 0: Foundation (DONE)
+Goal: prove the loop works: message in, AI reply out.
+- [x] GitHub repo and Codespace
+- [x] Google Cloud project, billing and API key
+- [x] FastAPI `/chat` endpoint
+Done when: `/docs` returns HTTP 200 with a reply.
+
+### Phase 1: Identity and conversation memory (backend)
+Goal: Ibrahim behaves like Ibrahim and remembers the current conversation.
+- [ ] 1.1 Add a system instruction (name, role, Islamic principles, honesty, privacy, "ask before consequential actions", reply in the user's language: English or Urdu).
+- [ ] 1.2 Add `GET /health` so we can check the server is up.
+- [ ] 1.3 Add conversation history: send recent messages with each request, keyed by a `conversation_id`.
+- [ ] 1.4 Create a provider adapter (`ai/provider.py`) so the model can be swapped without rewriting the app.
+- [ ] 1.5 Add a monthly usage limit and request logging (no message content in logs).
+Done when: Ibrahim introduces himself correctly, remembers earlier turns in one conversation, and the model is changed by editing one setting.
+
+### Phase 2: Security and database
+Goal: only the owner can use the backend, and data is stored safely.
+- [ ] 2.1 Create a Supabase project (free tier, development only, fake data).
+- [ ] 2.2 Tables: `users`, `devices`, `conversations`, `messages`, `audit_events`.
+- [ ] 2.3 Owner-only authentication (login, short-lived tokens, device registration).
+- [ ] 2.4 Protect every endpoint. Requests without a valid token are rejected.
+- [ ] 2.5 Audit log: record logins and actions, append-only.
+- [ ] 2.6 Add basic automated tests for auth and access rules.
+Done when: an unauthenticated request is refused, a revoked device stops working, and conversations are saved in the database.
+
+### Phase 3: Tasks, reminders and approvals
+Goal: the first useful assistant features, with controlled actions.
+- [ ] 3.1 Tables: `tasks`, `reminders`, `approvals`.
+- [ ] 3.2 Create, edit and complete tasks through chat and API.
+- [ ] 3.3 Policy engine in plain code: low-risk actions run automatically, consequential ones create a pending approval.
+- [ ] 3.4 Approve or reject endpoints. Execute only the exact approved action.
+- [ ] 3.5 Tests: an action cannot bypass approval, and a prompt-injection attempt cannot call a forbidden tool.
+Done when: Ibrahim proposes a task, waits for approval, then creates it, and the audit log shows each step.
+
+### Phase 4: Android app (first installable version)
+Goal: a native app Salman can use daily.
+- [ ] 4.1 Android project (Kotlin + Jetpack Compose) in `android/`.
+- [ ] 4.2 GitHub Actions workflow that builds an APK in the cloud.
+- [ ] 4.3 Login screen, PIN lock and 5-minute inactivity lock.
+- [ ] 4.4 Chat screen and task list.
+- [ ] 4.5 Deploy the backend to a hosting service (decide on cost first).
+- [ ] 4.6 Install the APK on the Galaxy A71 and test.
+Done when: chat and tasks work from the phone against the deployed backend.
+
+### Phase 5: Reminders and offline
+- [ ] Local reminders (AlarmManager), sync (WorkManager), local database (Room).
+- [ ] Reminders survive a phone restart and work with no internet.
+- [ ] Prayer-time reminders (location and calculation method to be chosen).
+Done when: reminders fire on time offline and after reboot.
+
+### Phase 6: Memory and knowledge
+- [ ] Proposed-memory queue: Ibrahim suggests, Salman approves.
+- [ ] Profile, episodic and knowledge memory layers with source, date and sensitivity.
+- [ ] Search over notes and documents (PostgreSQL full-text first).
+- [ ] Data export and deletion with explicit approval.
+
+### Phase 7: Google integrations (progressive permissions)
+- [ ] Calendar first, then Contacts and Sheets, then Drive (file-level access).
+- [ ] Gmail read-only only after checking OAuth verification rules.
+- [ ] Google Keep is not supported for personal accounts. Use Ibrahim's own notes.
+
+### Phase 8: Life domains
+- [ ] Islamic life (Salah, Quran target, Adhkar, Ramadan, Zakat calculation).
+- [ ] Health tracking (decision support only, never diagnosis).
+- [ ] Personal finance (manual entry only, no bank access).
+- [ ] Family dates and commitments.
+
+### Phase 9: Professional and multimodal
+- [ ] Work task and follow-up tracking, kept isolated from personal and future-business data.
+- [ ] Voice notes, images and PDFs. Confidential documents only with an approved data-handling arrangement.
+
+### Phase 10: WhatsApp and hardening
+- [ ] Check WhatsApp eligibility and Meta's AI-provider rules before building anything.
+- [ ] Backup and restore test, cost review, security review, release notes.
+
+---
+
+## 5. Rules for working in each session
+
+1. Open this file and the latest commit before starting.
+2. Pick the next unchecked step. Do one step at a time.
+3. Test it, then commit with a clear message.
+4. Update "Current status" and the "Session log" below.
+5. Stop the Codespace when finished.
+
+**Starting a new chat with Claude:** paste this message first:
+
+> I am building Ibrahim, a private personal AI assistant. Read the ROADMAP.md below (paste its contents). Continue from the next unchecked step. I work from a phone, so give short, copy-paste commands. Never ask me to paste secrets or keys.
+
+---
+
+## 6. Session log
+
+| Date | What was done | Next step |
+|---|---|---|
+| 19 Dec 2026 | Google Cloud cleanup, prepaid billing, API key, Codespace, working `/chat` endpoint, committed to GitHub | Verify paid tier; Phase 1 step 1.1 |
