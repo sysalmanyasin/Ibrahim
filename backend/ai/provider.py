@@ -12,7 +12,8 @@ class ProviderError(Exception):
 
 
 def generate_reply(history, system_instruction):
-    """history: list of {"role": "user"|"model", "text": str}"""
+    """history: list of {"role": "user"|"model", "text": str}
+    Returns (reply_text, total_tokens)."""
     contents = [
         types.Content(role=m["role"], parts=[types.Part(text=m["text"])])
         for m in history
@@ -27,4 +28,6 @@ def generate_reply(history, system_instruction):
         )
     except Exception as e:
         raise ProviderError(type(e).__name__) from e
-    return r.text or ""
+    u = r.usage_metadata
+    tokens = (u.total_token_count or 0) if u else 0
+    return (r.text or ""), tokens
