@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
 import usage
+import auth
 
 MAX_TURNS = 10  # keep the last 10 messages per conversation
 
@@ -24,6 +25,7 @@ logging.basicConfig(
 log = logging.getLogger("ibrahim")
 
 app = FastAPI()
+app.include_router(auth.router)
 
 # In-memory only. Lost on restart. Replaced by the database in Phase 2.
 histories = defaultdict(list)
