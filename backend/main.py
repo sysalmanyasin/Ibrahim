@@ -3,7 +3,7 @@ import logging
 import os
 import time
 from collections import defaultdict
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
@@ -41,7 +41,7 @@ def _cid(conversation_id):
 
 
 @app.post("/chat")
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
     cid = _cid(req.conversation_id)
     if not usage.allowed():
         log.info("chat blocked=monthly_limit conv=%s", cid)

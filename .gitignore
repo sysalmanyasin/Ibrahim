@@ -2,3 +2,4 @@
 __pycache__/
 backend/data/
 backend/logs/
+.pytest_cache/
