@@ -50,9 +50,10 @@
 
 ## 3. Current status
 
-- [x] Phase 0: foundation working. `/chat` returns a Gemini reply (tested 19 Dec 2026).
+- [x] Phase 0: foundation working.
+- [x] Phase 1: identity, /health, conversation history, provider adapter, usage limit and logging. All tested 19 Dec 2026.
 - [ ] Verify the AI Studio billing tier shows paid (Tier 1 / Prepay) for Ibrahim-AI.
-- [ ] Next up: Phase 1, step 1.1.
+- [ ] Next up: Phase 2, step 2.1 (Supabase project, fake data only).
 
 ---
 
@@ -67,13 +68,13 @@ Goal: prove the loop works: message in, AI reply out.
 - [x] FastAPI `/chat` endpoint
 Done when: `/docs` returns HTTP 200 with a reply.
 
-### Phase 1: Identity and conversation memory (backend)
+### Phase 1: Identity and conversation memory (backend) (DONE)
 Goal: Ibrahim behaves like Ibrahim and remembers the current conversation.
-- [ ] 1.1 Add a system instruction (name, role, Islamic principles, honesty, privacy, "ask before consequential actions", reply in the user's language: English or Urdu).
-- [ ] 1.2 Add `GET /health` so we can check the server is up.
-- [ ] 1.3 Add conversation history: send recent messages with each request, keyed by a `conversation_id`.
-- [ ] 1.4 Create a provider adapter (`ai/provider.py`) so the model can be swapped without rewriting the app.
-- [ ] 1.5 Add a monthly usage limit and request logging (no message content in logs).
+- [x] 1.1 Add a system instruction (name, role, Islamic principles, honesty, privacy, "ask before consequential actions", reply in the user's language: English or Urdu).
+- [x] 1.2 Add `GET /health` so we can check the server is up.
+- [x] 1.3 Add conversation history: send recent messages with each request, keyed by a `conversation_id`.
+- [x] 1.4 Create a provider adapter (`ai/provider.py`) so the model can be swapped without rewriting the app.
+- [x] 1.5 Add a monthly usage limit and request logging (no message content in logs).
 Done when: Ibrahim introduces himself correctly, remembers earlier turns in one conversation, and the model is changed by editing one setting.
 
 ### Phase 2: Security and database
@@ -157,3 +158,4 @@ Done when: reminders fire on time offline and after reboot.
 | Date | What was done | Next step |
 |---|---|---|
 | 19 Dec 2026 | Google Cloud cleanup, prepaid billing, API key, Codespace, working `/chat` endpoint, committed to GitHub | Verify paid tier; Phase 1 step 1.1 |
+| 19 Dec 2026 | Phase 1 complete: system instruction, /health, conversation history (in memory), provider adapter (ai/provider.py), monthly request limit (usage.py, default 500) and request logging without message content. Learned: use two terminals (one for uvicorn, one for git) | Verify paid tier; Phase 2 step 2.1 |
