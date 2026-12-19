@@ -31,10 +31,13 @@
 | Dev machine | GitHub Codespaces (browser). Stop it after each session |
 | Backend | Python + FastAPI, file `backend/main.py`, endpoint `POST /chat` |
 | Run command | `cd backend && uvicorn main:app --reload` (port 8000, test at `/docs`) |
-| Packages | `fastapi`, `uvicorn`, `google-genai` |
+| Packages | `fastapi`, `uvicorn`, `google-genai`, `PyJWT[crypto]`, `httpx` |
 | AI provider | Google Gemini API via AI Studio |
 | Model | Set by env var `IBRAHIM_MODEL`, default `gemini-3.5-flash-lite` |
 | Secret | `GEMINI_API_KEY` stored as a Codespaces secret (repo access: this repo only) |
+| Database | Supabase project `Ibrahim-AI` (free tier, fake data only). Tables: users, devices, conversations, messages, audit_events. RLS on, no policies: only the backend secret key can read or write |
+| More secrets | Codespaces secrets: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `IBRAHIM_TOKEN_SECRET` (all repo access: this repo only) |
+| Auth | Supabase Auth proves who (one owner, signups off). Backend issues 15-minute access tokens and 30-day rotating refresh tokens per device (`backend/auth.py`, `backend/db.py`) |
 | Google Cloud project | `Ibrahim-AI` (kept separate from the pharmacy project) |
 | Billing | Prepay, $25 credit added 18 Dec 2026, expires about Dec 2027. Auto-reload OFF. Do not close the billing account (credit would be forfeited) |
 | Phone | Samsung Galaxy A71, Android 13 |
@@ -45,6 +48,13 @@
 - Billing tier in AI Studio may show "Free" for a while after setup. Verify it reads a paid tier before sending anything sensitive.
 - On a phone, type JSON with straight quotes, or `/docs` returns 422.
 - The pharmacy project (DuaPharmaPlus) in Google Cloud is in use. Do not delete or reuse it.
+- A Supabase project named DuaPharmaPlus is in the same Supabase organization. Never read or change it.
+- Supabase free projects pause after about 7 days of low activity. Resume from the dashboard; data is kept.
+- Supabase secret keys (sb_secret_...) go on the `apikey` header only, never `Authorization`.
+- Supabase recovery emails redirect to localhost:3000 and fail on a phone. Reset passwords with an admin script using the secret key from the environment.
+- Phone keyboards capitalise the first letter of emails. Type the owner email in lowercase.
+- The GitHub connector in Claude was read-only (403). Grant Contents read/write on this repo only, or create files with heredocs. Never paste a PAT into chat.
+- The owner user row is linked to one Supabase login. Never delete and recreate that Supabase user.
 
 ---
 
@@ -52,8 +62,10 @@
 
 - [x] Phase 0: foundation working.
 - [x] Phase 1: identity, /health, conversation history, provider adapter, usage limit and logging. All tested 19 Dec 2026.
-- [ ] Verify the AI Studio billing tier shows paid (Tier 1 / Prepay) for Ibrahim-AI.
-- [ ] Next up: Phase 2, step 2.1 (Supabase project, fake data only).
+- [x] Phase 2, steps 2.1 to 2.3 done 19 Dec 2026: Supabase project, five tables with RLS, append-only audit_events, owner-only auth (Supabase login plus backend device tokens). 14 end-to-end checks passed.
+- [ ] Verify the AI Studio billing tier shows paid (Tier 1 / Prepay) for Ibrahim-AI. Fake data only until confirmed.
+- [ ] Revoke the GitHub PAT that was pasted into chat on 19 Dec 2026, if not already done.
+- [ ] Next up: Phase 2, step 2.4. Protect /chat and every endpoint with `require_owner`, and move conversations from memory to the database. /chat is unprotected right now, so do not expose the backend publicly yet.
 
 ---
 
@@ -79,11 +91,11 @@ Done when: Ibrahim introduces himself correctly, remembers earlier turns in one 
 
 ### Phase 2: Security and database
 Goal: only the owner can use the backend, and data is stored safely.
-- [ ] 2.1 Create a Supabase project (free tier, development only, fake data).
-- [ ] 2.2 Tables: `users`, `devices`, `conversations`, `messages`, `audit_events`.
-- [ ] 2.3 Owner-only authentication (login, short-lived tokens, device registration).
+- [x] 2.1 Create a Supabase project (free tier, development only, fake data).
+- [x] 2.2 Tables: `users`, `devices`, `conversations`, `messages`, `audit_events`.
+- [x] 2.3 Owner-only authentication (login, short-lived tokens, device registration).
 - [ ] 2.4 Protect every endpoint. Requests without a valid token are rejected.
-- [ ] 2.5 Audit log: record logins and actions, append-only.
+- [ ] 2.5 Audit log: record logins and actions, append-only. (Started: auth events are recorded and the table is append-only. Chat actions still to add.)
 - [ ] 2.6 Add basic automated tests for auth and access rules.
 Done when: an unauthenticated request is refused, a revoked device stops working, and conversations are saved in the database.
 
@@ -159,3 +171,4 @@ Done when: reminders fire on time offline and after reboot.
 |---|---|---|
 | 19 Dec 2026 | Google Cloud cleanup, prepaid billing, API key, Codespace, working `/chat` endpoint, committed to GitHub | Verify paid tier; Phase 1 step 1.1 |
 | 19 Dec 2026 | Phase 1 complete: system instruction, /health, conversation history (in memory), provider adapter (ai/provider.py), monthly request limit (usage.py, default 500) and request logging without message content. Learned: use two terminals (one for uvicorn, one for git) | Verify paid tier; Phase 2 step 2.1 |
+| 19 Dec 2026 | Phase 2.1 to 2.3 complete: Supabase Ibrahim-AI project, tables with RLS (backend key only), append-only audit_events, single-owner index, backend/db.py and backend/auth.py (/auth/login, /auth/refresh, /auth/me, /auth/devices, revoke). Verified with a scripted end-to-end test and audit rows. Learned: secret key goes on apikey header only; recovery email redirects to localhost:3000 so the password was reset with an admin script; GitHub connector was read-only so files were made with heredocs | Verify paid tier; Phase 2 step 2.4 |
