@@ -28,3 +28,8 @@ def chat(req: ChatRequest):
     except Exception:
         raise HTTPException(status_code=502, detail="AI provider error")
     return {"reply": r.text}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
