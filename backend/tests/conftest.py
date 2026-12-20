@@ -20,6 +20,7 @@ class FakeDB:
         self.conversations = []
         self.messages = []
         self.audits = []
+        self.audit_rows = []
         self._next_message_id = 1
 
     def _table(self, name):
@@ -98,6 +99,15 @@ class FakeDB:
 
     def audit(self, event_type, user_id=None, device_id=None, detail=None):
         self.audits.append((event_type, str(user_id) if user_id else None))
+        self.audit_rows.append({
+            "event_type": event_type,
+            "user_id": str(user_id) if user_id else None,
+            "device_id": str(device_id) if device_id else None,
+            "detail": detail or {},
+        })
+
+    def audits_of(self, event_type):
+        return [r for r in self.audit_rows if r["event_type"] == event_type]
 
 
 @pytest.fixture
