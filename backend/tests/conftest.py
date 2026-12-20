@@ -16,6 +16,7 @@ class FakeDB:
     """Just enough of db.py for the backend: devices, conversations, messages."""
 
     def __init__(self):
+        self.users = []
         self.devices = []
         self.conversations = []
         self.messages = []
@@ -24,7 +25,7 @@ class FakeDB:
         self._next_message_id = 1
 
     def _table(self, name):
-        tables = {"devices": self.devices, "conversations": self.conversations,
+        tables = {"users": self.users, "devices": self.devices, "conversations": self.conversations,
                   "messages": self.messages}
         assert name in tables, f"unexpected table {name}"
         return tables[name]
@@ -33,23 +34,37 @@ class FakeDB:
     def _matches(row, filters):
         for key, cond in filters.items():
             if cond.startswith("eq."):
-                if str(row[key]) != cond[3:]:
+                if str(row.get(key)) != cond[3:]:
                     return False
             elif cond == "is.null":
-                if row[key] is not None:
+                if row.get(key) is not None:
                     return False
             else:
                 raise AssertionError(f"unsupported filter {key}={cond}")
         return True
 
     # --- test helpers -----------------------------------------------------
+    def add_user(self, auth_user_id=None):
+        """An owner row linked to a Supabase login. Returns (user_id, auth_user_id)."""
+        user_id = str(uuid.uuid4())
+        auth_user_id = str(auth_user_id or uuid.uuid4())
+        self.users.append({"id": user_id, "auth_user_id": auth_user_id})
+        return user_id, auth_user_id
+
     def add_device(self, user_id, revoked=False):
         device_id = str(uuid.uuid4())
         self.devices.append({
             "id": device_id, "user_id": str(user_id),
+            "device_name": "test device",
+            "registered_at": "2026-01-01T00:00:00Z",
+            "last_seen_at": None,
+            "refresh_token_hash": None, "refresh_expires_at": None,
             "revoked_at": "2026-01-01T00:00:00Z" if revoked else None,
         })
         return device_id
+
+    def device(self, device_id):
+        return next(d for d in self.devices if d["id"] == str(device_id))
 
     def add_conversation(self, user_id, updated_at="2020-01-01T00:00:00+00:00"):
         conversation_id = str(uuid.uuid4())
@@ -71,7 +86,7 @@ class FakeDB:
     # --- the db.py surface the backend uses -------------------------------
     def select(self, table, params):
         params = dict(params)
-        params.pop("select", None)
+        columns = params.pop("select", None)  # like PostgREST: only the named columns
         order = params.pop("order", None)
         limit = params.pop("limit", None)
         rows = [r for r in self._table(table) if self._matches(r, params)]
@@ -80,6 +95,9 @@ class FakeDB:
             rows = sorted(rows, key=lambda r: r[column], reverse=(direction == "desc"))
         if limit is not None:
             rows = rows[: int(limit)]
+        if columns and columns != "*":
+            wanted = columns.split(",")
+            return [{c: r.get(c) for c in wanted} for r in rows]
         return [dict(r) for r in rows]
 
     def insert(self, table, row):
@@ -89,6 +107,9 @@ class FakeDB:
                 assert r["role"] in ("user", "assistant"), "role check constraint"
                 r["id"] = self._next_message_id
                 self._next_message_id += 1
+            if table == "devices":
+                r.setdefault("registered_at", "2026-01-02T00:00:00Z")
+                r.setdefault("revoked_at", None)
             self._table(table).append(r)
 
     def update(self, table, filters, values):
