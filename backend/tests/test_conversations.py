@@ -38,10 +38,10 @@ def test_conversation_continues_with_history(client, owner_token, fake_db):
     r = _chat(client, token, "second", conv_id)
     assert r.status_code == 200
     assert r.json()["conversation_id"] == conv_id
-    # The model saw the saved turns (assistant is called "model" for the provider).
+    # The model saw the saved turns (roles stay user/assistant; each adapter translates).
     assert client.provider_calls[1] == [
         {"role": "user", "text": "first"},
-        {"role": "model", "text": "hello owner"},
+        {"role": "assistant", "text": "hello owner"},
         {"role": "user", "text": "second"},
     ]
     assert len(fake_db.messages_of(conv_id)) == 4

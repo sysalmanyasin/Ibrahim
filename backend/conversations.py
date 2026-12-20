@@ -14,9 +14,6 @@ import db
 
 MAX_HISTORY = 10  # how many saved messages are sent to the model
 
-# The database stores "user" and "assistant"; the AI provider calls the latter "model".
-_TO_PROVIDER = {"user": "user", "assistant": "model"}
-
 
 def parse_id(value):
     """Return the canonical UUID string, or raise ValueError."""
@@ -40,7 +37,7 @@ def create(user_id):
 
 
 def recent_history(conversation_id):
-    """Last MAX_HISTORY messages, oldest first, in the provider's format."""
+    """Last MAX_HISTORY messages, oldest first, as user/assistant (each AI adapter translates)."""
     rows = db.select("messages", {
         "conversation_id": f"eq.{conversation_id}",
         "select": "role,content",
@@ -48,7 +45,7 @@ def recent_history(conversation_id):
         "limit": str(MAX_HISTORY),
     })
     rows.reverse()
-    return [{"role": _TO_PROVIDER[r["role"]], "text": r["content"]} for r in rows]
+    return [{"role": r["role"], "text": r["content"]} for r in rows]
 
 
 def save_exchange(user_id, conversation_id, user_text, reply_text):
