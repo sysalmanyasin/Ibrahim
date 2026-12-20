@@ -20,13 +20,15 @@ class FakeDB:
         self.devices = []
         self.conversations = []
         self.messages = []
+        self.approvals = []
+        self._clock = 0
         self.audits = []
         self.audit_rows = []
         self._next_message_id = 1
 
     def _table(self, name):
         tables = {"users": self.users, "devices": self.devices, "conversations": self.conversations,
-                  "messages": self.messages}
+                  "messages": self.messages, "approvals": self.approvals}
         assert name in tables, f"unexpected table {name}"
         return tables[name]
 
@@ -107,6 +109,11 @@ class FakeDB:
                 assert r["role"] in ("user", "assistant"), "role check constraint"
                 r["id"] = self._next_message_id
                 self._next_message_id += 1
+            if table == "approvals":
+                self._clock += 1
+                r.setdefault("created_at", f"2026-12-20T00:{self._clock // 60:02d}:{self._clock % 60:02d}+00:00")
+                for column in ("decided_at", "decided_device_id", "executed_at", "result"):
+                    r.setdefault(column, None)
             if table == "devices":
                 r.setdefault("registered_at", "2026-01-02T00:00:00Z")
                 r.setdefault("revoked_at", None)
