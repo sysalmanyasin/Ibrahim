@@ -1,33 +1,26 @@
+"""One door to the AI. Everything else calls generate_reply and nothing more.
+
+IBRAHIM_PROVIDER picks the vendor (default "gemini"). Each vendor lives in its
+own module behind the same function, and is imported only when chosen, so a
+missing key or library for an unused vendor never matters.
+history is a list of {"role": "user"|"assistant", "text": str}; each adapter
+translates roles into its vendor's format. Returns (reply_text, total_tokens).
+"""
+import importlib
 import os
-from google import genai
-from google.genai import types
 
-MODEL = os.environ.get("IBRAHIM_MODEL", "gemini-3.5-flash-lite")
+from ai.errors import ProviderError
 
-_client = genai.Client()  # reads GEMINI_API_KEY from the environment
+KNOWN = ("gemini",)  # add "anthropic" in step 1.4c, only when the owner decides
 
 
-class ProviderError(Exception):
-    pass
+def provider_name():
+    return os.environ.get("IBRAHIM_PROVIDER", "gemini").strip().lower()
 
 
 def generate_reply(history, system_instruction):
-    """history: list of {"role": "user"|"model", "text": str}
-    Returns (reply_text, total_tokens)."""
-    contents = [
-        types.Content(role=m["role"], parts=[types.Part(text=m["text"])])
-        for m in history
-    ]
-    try:
-        r = _client.models.generate_content(
-            model=MODEL,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction
-            ),
-        )
-    except Exception as e:
-        raise ProviderError(type(e).__name__) from e
-    u = r.usage_metadata
-    tokens = (u.total_token_count or 0) if u else 0
-    return (r.text or ""), tokens
+    name = provider_name()
+    if name not in KNOWN:
+        raise ProviderError("unknown_provider")
+    adapter = importlib.import_module(f"ai.{name}")
+    return adapter.generate_reply(history, system_instruction)
