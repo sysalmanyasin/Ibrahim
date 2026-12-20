@@ -85,7 +85,7 @@ def test_missing_text_and_usage_are_handled(monkeypatch):
 def _run_clean(code, **env):
     clean = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY" and k != "GOOGLE_API_KEY"}
     clean.update(env)
-    return subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {BACKEND!r}); {code}"],
+    return subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {BACKEND!r}); {code}"],
                           capture_output=True, text=True, env=clean)
 
 
