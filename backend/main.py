@@ -12,6 +12,7 @@ import approvals
 import conversations
 import db
 import policy
+import reminders
 import tasks
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
@@ -28,11 +29,13 @@ log = logging.getLogger("ibrahim")
 
 policy.configure()  # read the owner's policy settings once, at startup
 tasks.register_actions()
+reminders.register_actions()
 
 app = FastAPI()
 app.include_router(auth.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
+app.include_router(reminders.router)
 
 
 class ChatRequest(BaseModel):
