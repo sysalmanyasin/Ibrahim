@@ -2,15 +2,14 @@ import hashlib
 import logging
 import os
 import time
-from collections import defaultdict
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
 import usage
 import auth
-
-MAX_TURNS = 10  # keep the last 10 messages per conversation
+import conversations
+import db
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -27,43 +26,71 @@ log = logging.getLogger("ibrahim")
 app = FastAPI()
 app.include_router(auth.router)
 
-# In-memory only. Lost on restart. Replaced by the database in Phase 2.
-histories = defaultdict(list)
-
 
 class ChatRequest(BaseModel):
     message: str
-    conversation_id: str = Field(default="default", max_length=64)
+    # Omit to start a new conversation; otherwise the UUID returned earlier.
+    conversation_id: str | None = Field(default=None, max_length=64)
 
 
 def _cid(conversation_id):
     return hashlib.sha256(conversation_id.encode()).hexdigest()[:8]
 
 
+def _audit(owner, event_type, detail):
+    """Record a chat action. Ids and reasons only, never message or reply text.
+
+    An audit problem must never break a chat, so every error is swallowed here.
+    """
+    try:
+        db.audit(event_type, user_id=owner["user_id"],
+                 device_id=owner["device_id"], detail=detail)
+    except Exception:
+        log.warning("audit write failed type=%s", event_type)
+
+
 @app.post("/chat")
-def chat(req: ChatRequest):
-    cid = _cid(req.conversation_id)
+def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
+    user_id = owner["user_id"]
+    conversation_id = None
+    if req.conversation_id is not None:
+        try:
+            conversation_id = conversations.parse_id(req.conversation_id)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="conversation_id must be a UUID")
+        if not conversations.owns(user_id, conversation_id):
+            _audit(owner, "chat_denied", {"reason": "conversation_not_found"})
+            # Same answer for "does not exist" and "belongs to someone else".
+            raise HTTPException(status_code=404, detail="Conversation not found")
+    cid = _cid(conversation_id or "new")
     if not usage.allowed():
         log.info("chat blocked=monthly_limit conv=%s", cid)
+        _audit(owner, "chat_denied", {"reason": "monthly_limit"})
         raise HTTPException(status_code=429, detail="Monthly limit reached")
-    history = histories[req.conversation_id]
+    history = conversations.recent_history(conversation_id) if conversation_id else []
     history.append({"role": "user", "text": req.message})
     start = time.time()
     try:
         reply, tokens = generate_reply(history, SYSTEM_INSTRUCTION)
     except ProviderError as e:
-        history.pop()  # drop the failed message
         log.info("chat status=provider_error conv=%s err=%s", cid, e)
+        _audit(owner, "chat_error", {"reason": "provider_error"})
         raise HTTPException(status_code=502, detail="AI provider error")
-    history.append({"role": "model", "text": reply})
-    del history[:-MAX_TURNS]
-    d = usage.record(tokens)
+    d = usage.record(tokens)  # the model call is paid for even if saving fails
+    is_new = conversation_id is None
+    if is_new:
+        conversation_id = conversations.create(user_id)
+    conversations.save_exchange(user_id, conversation_id, req.message, reply)
+    _audit(owner, "chat_ok", {
+        "conversation_id": conversation_id, "new_conversation": is_new,
+        "tokens": tokens,
+    })
     log.info(
         "chat status=ok conv=%s tokens=%s ms=%d month_requests=%d/%d",
-        cid, tokens, int((time.time() - start) * 1000),
+        _cid(conversation_id), tokens, int((time.time() - start) * 1000),
         d["requests"], usage.LIMIT,
     )
-    return {"reply": reply, "conversation_id": req.conversation_id}
+    return {"reply": reply, "conversation_id": conversation_id}
 
 
 @app.get("/health")
