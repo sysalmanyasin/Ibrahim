@@ -22,6 +22,7 @@ class FakeDB:
         self.messages = []
         self.approvals = []
         self.tasks = []
+        self.reminders = []
         self._clock = 0
         self.audits = []
         self.audit_rows = []
@@ -30,7 +31,7 @@ class FakeDB:
     def _table(self, name):
         tables = {"users": self.users, "devices": self.devices, "conversations": self.conversations,
                   "messages": self.messages, "approvals": self.approvals,
-                  "tasks": self.tasks}
+                  "tasks": self.tasks, "reminders": self.reminders}
         assert name in tables, f"unexpected table {name}"
         return tables[name]
 
@@ -122,6 +123,10 @@ class FakeDB:
                 r.setdefault("created_at", f"2026-12-20T01:{self._clock // 60:02d}:{self._clock % 60:02d}+00:00")
                 for column in ("notes", "due_at", "completed_at"):
                     r.setdefault(column, None)
+            if table == "reminders":
+                self._clock += 1
+                r.setdefault("status", "pending")
+                r.setdefault("created_at", f"2026-12-20T02:{self._clock // 60:02d}:{self._clock % 60:02d}+00:00")
             if table == "devices":
                 r.setdefault("registered_at", "2026-01-02T00:00:00Z")
                 r.setdefault("revoked_at", None)
