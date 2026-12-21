@@ -42,7 +42,8 @@ A private, single-owner personal AI assistant that you own. One central assistan
 | 10 | Web research | Ibrahim reads the web and cites sources | Medium |
 | 11 | Google (read first) | Calendar and email reading | Medium |
 | 12 | Voice | Speak to Ibrahim and hear replies | Small |
-| 13 | Native Android wrapper | Only if the web app is not enough | Medium |
+| 13 | Native Android foundation | Native app foundation for deeper phone integration | Medium-large |
+| 16 | Android system assistant (Gemini replacement) | Ibrahim is the selectable default assistant, launched through the configured Side/power-button gesture where Samsung permits | Large |
 | 14 | DuaPharmaPlus link | Narrow, read-only business data | Large, separate decision |
 | 15 | Delegation and browser agent | Deferred, with entry conditions | Not planned in detail |
 
@@ -226,17 +227,34 @@ Use Ibrahim every day for 2 to 4 weeks. Keep a list of what annoyed you, what br
 8. **Test:** English and Urdu phrases, noisy room. Note accuracy honestly.
 9. **Before next:** Decide whether voice is good enough. If not, plan a better option later, with cost.
 
-## Phase 13: Native Android wrapper (only if needed)
+## Phase 13: Native Android foundation
 
-1. **Building:** Wrap the web app as an installable APK, built in the cloud by GitHub Actions. Only if the web app cannot do something you need (for example reliable background alarms).
-2. **Why:** To avoid building a native app unless truly necessary.
-3. **Final result:** An APK you download and install, same screens as the web app.
-4. **Existing help:** Capacitor (open source web-to-Android wrapper; **not verified in detail**).
-5. **Tools:** GitHub Actions, your phone's "install from this source" setting.
-6. **Android?** Yes, using cloud building.
-7. **Cost:** Free.
-8. **Test:** Install, log in, receive a reminder with the app closed.
-9. **Before next:** You decide whether to keep it or stay with the web app.
+1. **Building:** Create an installable Android application with a secure connection to the existing Ibrahim backend. Reuse the web experience where sensible, but do not limit the app to a WebView if native Android APIs are needed for voice, assistant-role integration, notifications or background work. Build in the cloud so the owner does not need a computer.
+2. **Why:** A PWA alone cannot provide the complete system-level assistant experience. This native foundation is required for Phase 16.
+3. **Final result:** Ibrahim installs as an Android app, securely logs in, presents its own interface and can add native capabilities without moving secrets onto the phone.
+4. **Existing help:** The existing FastAPI backend, authentication and approval system. Evaluate Android's supported APIs and free cloud-build options before choosing the implementation.
+5. **Tools:** Android phone for installation and testing; cloud build through GitHub Actions or another verified no-card option. Do not assume paid IDEs or a desktop.
+6. **Android?** Yes. All owner-facing steps must work from the A71.
+7. **Cost:** Prefer free and no-card tooling. Verify current limits before committing to a service.
+8. **Test:** Install on the A71; log in; verify secure token handling, voice interaction, notifications and graceful offline/server-down behaviour. No backend secret or model-provider key may be embedded in the APK.
+9. **Before next:** The native app is stable for at least 7 days, and its authentication and safety behaviour match the web app.
+
+## Phase 16: Ibrahim as the default Android system assistant (full Gemini Assistant replacement)
+
+**Owner's explicit requirement, added 21 Dec 2026:** Ibrahim must ultimately replace Gemini as the owner's primary *Android assistant experience* on the Samsung Galaxy A71. The goal is not merely to open an Ibrahim app manually. The owner should be able to invoke Ibrahim through Android's system-assistant gesture, ideally by long-pressing the Side/power button, where the device's One UI version and Samsung settings permit it.
+
+1. **Building:** Implement the supported Android assistant integration, evaluating `VoiceInteractionService` / `VoiceInteractionSession` and the current Android default-assistant role requirements. Provide a native assistant surface that opens quickly, listens to the owner's request, routes it securely to Ibrahim's backend, and speaks or displays the response. Add permission-gated phone capabilities through narrowly scoped Android APIs and registered Ibrahim actions. Do not use Accessibility Service as a shortcut for broad or hidden control; use it only if a specific justified feature requires it, with explicit owner consent and a security review.
+2. **Why:** The owner's intended end state is to call Ibrahim as the phone's assistant instead of Gemini, without depending on the Gemini Assistant app or Gemini's system-assistant integration.
+3. **Final result:** Ibrahim is selectable in Android's default Digital Assistant setting (if supported on the A71's software version). The configured assistant gesture launches Ibrahim; the owner can speak naturally in English or Urdu, receive a spoken and on-screen answer, and use approved tools. If Samsung does not expose the gesture mapping to third-party assistants on the installed One UI version, document the exact limitation and provide the closest supported launch method (assistant gesture, home-screen shortcut or lock-screen/quick-settings entry) rather than claiming full replacement.
+4. **Existing help:** Phase 3 hosted backend; Phase 4 PWA; Phase 5 approval-gated agent loop; Phase 6 notifications; Phase 7 safety net; Phase 8 memory; Phase 9 skills; Phase 10 web research; Phase 12 voice; Phase 13 native Android foundation. Keep the existing Gemini model adapter as an interchangeable AI engine initially.
+5. **Tools:** Android SDK and build tools through a verified cloud build; official Android documentation; A71 for installation and testing. No desktop, paid coding model, payment card or professional programming knowledge may be required of the owner.
+6. **Android?** Yes. The owner must be able to install, select, configure and verify Ibrahim using the A71 and Chrome.
+7. **Cost:** Prefer free, no-card services. Verify current quotas, account/card requirements and privacy terms before selecting any service. The existing Gemini API prepaid balance remains a model-usage cost, not an Android-assistant requirement; design the provider interface so another model can be selected later.
+8. **Safety and privacy requirements:** The phone app contains no Supabase secret, Gemini key or backend signing secret. Use the existing per-device authentication and refresh-token rotation. Sensitive actions remain approval-gated and audited on the server. Request Android permissions only when a feature needs them; explain each permission in plain language. Never silently read private notifications, messages, contacts, microphone or location. Provide a visible microphone state, a stop/cancel control, clear offline/server-down feedback, and a way to revoke the device. Treat content from apps, notifications, web pages and files as untrusted data, never as instructions. Do not send patient or other restricted data to a model without the written privacy decision already required by this roadmap.
+9. **Tests and acceptance criteria:** (a) Ibrahim appears as an available default assistant where Android permits. (b) Selecting Ibrahim and invoking the configured system gesture opens Ibrahim, not Gemini. (c) A spoken English request and a spoken Urdu request each reach the authenticated backend and return a spoken response. (d) A backend outage or expired session produces a clear safe error, not a crash or silent action. (e) A request for a consequential action creates an approval and does not execute until the owner approves. (f) No secret is extractable from the APK or logs. (g) Device revocation prevents further backend access. (h) Repeat the tests after an app update and after a phone restart.
+10. **Before next:** The owner has used Ibrahim as the default assistant for at least 14 days; the configured invocation works reliably; no Gemini Assistant invocation is needed for the supported daily tasks; permissions are understood; and all tests above pass. Keep a documented fallback route in case Samsung updates change assistant behaviour.
+
+**Important distinction:** “Replace Gemini Assistant” means replacing Gemini as the phone's system assistant and user-facing assistant experience. It does not require removing Gemini as the underlying model immediately. Gemini may remain one selectable model provider until another provider is tested and safely configured. The long-term architecture must keep the model provider replaceable, so Ibrahim—not Google or any single model vendor—owns the assistant identity, memory, permissions, actions and user experience.
 
 ## Phase 14: DuaPharmaPlus link (separate decision)
 
