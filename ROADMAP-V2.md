@@ -28,7 +28,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 
 | Phase | Name | Result you can see | Effort |
 |---|---|---|---|
-| 0 | Safety housekeeping | Old token gone, `main` protected | No code |
+| 0 | Safety housekeeping | Old token gone, `main` protected | DONE 21 Dec 2026 |
 | 1 | Make the repo trustworthy | Green tick on every change, README, full DB recreate | Small |
 | 2 | Close backend gaps | Safe to put online | Small |
 | 3 | Put the backend online | Ibrahim reachable from your phone browser | Small |
@@ -50,7 +50,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 
 ---
 
-## Phase 0: Safety housekeeping
+## Phase 0: Safety housekeeping (DONE 21 Dec 2026)
 
 1. **Building:** Three safety checks, no code: delete any old or unknown GitHub token; protect the `main` branch; check Supabase and Gemini billing and account settings.
 2. **Why:** A leaked token or a broken `main` would undo everything else.
@@ -60,13 +60,13 @@ A private, single-owner personal AI assistant that you own. One central assistan
 6. **Android?** Yes, fully.
 7. **Cost:** Free.
 8. **Test:** Try (or ask Claude to try) pushing directly to `main`: it must be refused. Token list is clean.
-9. **Before next:** Tasks 0.1 to 0.5 are ticked. Done already: 0.1 and 0.3. Open: 0.2, 0.4, 0.5.
+9. **Before next:** PHASE 0 COMPLETE on 21 Dec 2026. Tasks 0.1 to 0.5 are all done or closed. Phase 1 is next.
 
 - **0.1** DONE 20 Dec 2026 (owner confirmed): the GitHub token pasted into a chat on 19 Dec is revoked. Optional re-check: Settings, Developer settings, Personal access tokens should list only tokens you recognise.
-- **0.2** Repo Settings, Branches, add a rule for `main`: require a pull request before merging. (Free for public repos. If the setting is missing, tell Claude what you see.)
+- **0.2** DONE 21 Dec 2026: ruleset "Main" (id 30084558) is active on the default branch. It requires a pull request (0 approvals, so you can merge your own), and blocks deletion and force pushes. Confirmed from GitHub's public rules list for `main`. Status checks will be added in Phase 1.
 - **0.3** DONE 20 Dec 2026 (owner confirmed): AI Studio shows project Ibrahim-AI on Tier 1, paid from $25 prepaid credit (auto-reload off). If the credit reaches $0 the key stops working, so Phase 7 adds a cost cap and a low-credit warning.
-- **0.5** From the older roadmap, still open: turn on Supabase Auth "leaked password protection" (dashboard, Authentication, Passwords), if your plan allows it. Low risk meanwhile: one owner, signups off.
-- **0.4** Decide: keep the repository **public** or make it **private**. The code holds no secrets (checked), so public is safe. **Recommendation: stay public for now.** My understanding, not verified here, is that on the free GitHub plan private repos get a smaller Actions allowance and may not support branch protection, which would undo 0.2. If you prefer private, Claude first checks GitHub's current rules and tells you what you would lose. *Your decision.*
+- **0.5** CLOSED 21 Dec 2026 (owner decision): Supabase leaked-password protection is not available on the free plan, so it stays off. Risk is low: one owner, signups off. Revisit only if the Supabase plan changes.
+- **0.4** DONE 21 Dec 2026 (owner decision): the repository stays public.
 
 ## Phase 1: Make the repo trustworthy
 
