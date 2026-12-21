@@ -5,7 +5,6 @@ import uuid
 import pytest
 
 import db
-import usage
 
 
 def _auth(token):
@@ -116,7 +115,7 @@ def test_save_failure_is_503_and_usage_is_still_counted(
 
     monkeypatch.setattr(db, "insert", failing_insert)
     assert _chat(client, token, "hi", conv_id).status_code == 503
-    assert usage._load()["requests"] == 1  # the model call happened and cost money
+    assert fake_db.usage_monthly[0]["requests"] == 1  # the model call happened and cost money
 
 
 def test_message_text_is_never_logged(client, owner_token, caplog):
