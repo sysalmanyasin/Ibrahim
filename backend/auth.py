@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
 import db
+import ratelimit
 
 log = logging.getLogger("ibrahim")
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -144,7 +145,7 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=10, max_length=200)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(ratelimit.auth_limit)])
 def login(req: LoginRequest, authorization: str | None = Header(default=None)):
     token = _bearer(authorization)
     try:
@@ -187,7 +188,7 @@ def login(req: LoginRequest, authorization: str | None = Header(default=None)):
     return body
 
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=[Depends(ratelimit.auth_limit)])
 def refresh(req: RefreshRequest):
     device_id = req.refresh_token.split(".", 1)[0]
     try:
