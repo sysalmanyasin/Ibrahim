@@ -32,6 +32,15 @@ A private personal AI assistant. One owner, one assistant. Anything that matters
 - **AI model:** Gemini through one small adapter (`backend/ai/`), so the vendor can be swapped.
 - **Tests:** `backend/tests/`, run against a fake database. They need no internet and no secrets.
 
+## Official branding
+
+Ibrahim-AI has two approved, canonical visual assets. Use these exact files; do not redraw, regenerate, crop, stretch, or substitute them.
+
+- **Official logo:** [`assets/branding/ibrahim-logo.png`](assets/branding/ibrahim-logo.png) — use for project identity, documentation, and (when a frontend exists) application headers and welcome/login surfaces.
+- **Official assistant avatar:** [`assets/branding/ibrahim-avatar.png`](assets/branding/ibrahim-avatar.png) — use for assistant identity/profile and (when a chat frontend exists) assistant messages.
+
+See [`assets/branding/README.md`](assets/branding/README.md) for asset details and usage rules. There is currently no frontend application in this repository, so this change installs the approved source assets and documents their intended use without inventing a frontend or changing backend behaviour.
+
 ## Run the tests
 
 Tested on Python 3.11, 3.12 and 3.13 (the code needs 3.10 or newer).
