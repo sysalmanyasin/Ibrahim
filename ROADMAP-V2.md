@@ -30,7 +30,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 |---|---|---|---|
 | 0 | Safety housekeeping | Old token gone, `main` protected | DONE 21 Dec 2026 |
 | 1 | Make the repo trustworthy | Green tick on every change, README, full DB recreate | DONE 21 Dec 2026 |
-| 2 | Close backend gaps | Safe to put online | Built, awaiting merge |
+| 2 | Close backend gaps | Safe to put online | DONE 21 Dec 2026 |
 | 3 | Put the backend online | Ibrahim reachable from your phone browser | Small |
 | 4 | Phone web app (PWA) | Login, chat, approvals on your A71 home screen | Medium |
 | 5 | Agent loop v1 | Chat can *propose* a task or reminder, and you approve it | Medium |
@@ -78,9 +78,9 @@ A private, single-owner personal AI assistant that you own. One central assistan
 6. **Android?** Yes. You only read the tick and merge.
 7. **Cost:** Free (public repo). Private repos use a limited free allowance.
 8. **Test:** Open a pull request that deliberately breaks one test: Actions must go red. Revert it.
-9. **Before next:** DONE 21 Dec 2026. 1.1 to 1.5 are merged (PRs #14, #15, #16). Both checks, `tests (3.11)` and `tests (3.13)`, passed on #16. The workflow file was added by the owner by hand, because GitHub does not let connected tools write to `.github/workflows/`. Restore test: the five SQL files rebuilt the database with 112 of 112 structure lines identical to live. **Still open (owner taps):** make the two checks required in the `Main` ruleset.
+9. **Before next:** DONE 21 Dec 2026. 1.1 to 1.5 are merged (PRs #14, #15, #16). Both checks, `tests (3.11)` and `tests (3.13)`, passed on #16. The workflow file was added by the owner by hand, because GitHub does not let connected tools write to `.github/workflows/`. Restore test: the five SQL files rebuilt the database with 112 of 112 structure lines identical to live. The owner then made both checks required in the `Main` ruleset (done 21 Dec 2026, per the owner; to be seen working on the next pull request).
 
-## Phase 2: Close backend gaps (BUILT, awaiting merge)
+## Phase 2: Close backend gaps (DONE 21 Dec 2026)
 
 1. **Building:** (2.1) Move the monthly usage counter from the local file into the database, and count tokens as well as requests. (2.2) Add a strict allowed-origins list (CORS), no wildcard. (2.3) Add a request-size limit. (2.4) Add a rule that clears or fails approvals stuck in "executing" after a crash. (2.5) Add a basic rate limit on `/auth/login` and `/auth/refresh`. (2.6) Make `/health` reveal nothing but "ok".
 2. **Why:** The moment the backend is online, anyone can reach it. These are the cheapest, biggest protections.
@@ -99,7 +99,8 @@ A private, single-owner personal AI assistant that you own. One central assistan
 - **2.4 Stuck approvals.** An approval left `executing` for more than 10 minutes is marked `failed` ("interrupted") and audited. It is never re-run. Checked every time approvals are listed.
 - **2.5 Login rate limit.** 10 attempts a minute (`IBRAHIM_AUTH_RATE_PER_MINUTE`) across `/auth/login` and `/auth/refresh`, per client address, answered with 429 and `Retry-After`. **Phase 3 must start the server so it sees the real client address** (proxy headers); otherwise every request looks like it comes from the host's proxy.
 - **2.6 Health.** Already returned only `{"status":"ok"}`; now pinned by a test.
-- **Not done here (needs your Codespace secrets):** run `backend/scripts/live_check.py` once after the table exists.
+- **Closed 21 Dec 2026:** PR #17 merged (checks `tests (3.11)` and `tests (3.13)` green). The `usage_monthly` table was created in the live database before the merge. The owner ran `backend/scripts/live_check.py` in the Codespace against the live database: every check passed (no token refused, login, device login, two chats in one conversation with history reaching the model, unknown conversation refused, revoked device refused). Afterwards the live table showed 2 requests and a token count for December 2026, so the database counter works.
+- **Carried into Phase 3:** start the server with proxy headers so the login limit sees real client addresses; set `IBRAHIM_ALLOWED_ORIGINS` only when the web app (Phase 4) has an address; put the `usage_monthly` SQL file in the restore procedure (Phase 7).
 
 ## Phase 3: Put the backend online
 
