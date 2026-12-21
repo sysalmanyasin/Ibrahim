@@ -1,2 +1,7 @@
+# Test tools, pinned. Includes the runtime pins.
 -r requirements.txt
-pytest
+Pygments==2.21.0
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pytest==9.2.0
