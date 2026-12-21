@@ -34,7 +34,7 @@ A private personal AI assistant. One owner, one assistant. Anything that matters
 
 ## Run the tests
 
-You need Python 3.10 or newer (not checked on older versions).
+Tested on Python 3.11, 3.12 and 3.13 (the code needs 3.10 or newer).
 
 ```
 cd backend
@@ -43,6 +43,18 @@ python -m pytest -q
 ```
 
 Expected: all tests pass (153 at the time of writing).
+
+## Automatic checks
+
+Every pull request, and every change to `main`, runs the same tests on GitHub (`.github/workflows/tests.yml`) on Python 3.11 and 3.13. A green tick means all passed; a red cross means do not merge. The checks use no secrets.
+
+## Database files
+
+`backend/migrations/` holds the SQL for all 8 tables, in date order. Running the five files on an empty Postgres database gives the same structure as the live Ibrahim-AI database (compared on 21 Dec 2026: tables, columns, indexes, constraints, security switches and the append-only audit triggers). One data step, linking the owner's login, is shown as a comment in `20261219_phase2_owner_auth_link.sql` so that no account id is published. A full restore procedure comes in Phase 7.
+
+## Updating dependencies
+
+All package versions are pinned in `backend/requirements.txt` so every install is the same. To update them, ask Claude: it re-resolves the versions, runs the tests on Python 3.11, 3.12 and 3.13, and opens a pull request. Do not edit those files by hand.
 
 ## Run the backend locally
 
