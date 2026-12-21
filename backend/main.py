@@ -11,6 +11,7 @@ import auth
 import approvals
 import conversations
 import db
+import httpguard
 import policy
 import reminders
 import tasks
@@ -32,6 +33,7 @@ tasks.register_actions()
 reminders.register_actions()
 
 app = FastAPI()
+httpguard.install(app, httpguard.origins_from_env())
 app.include_router(auth.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
@@ -74,7 +76,7 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
             # Same answer for "does not exist" and "belongs to someone else".
             raise HTTPException(status_code=404, detail="Conversation not found")
     cid = _cid(conversation_id or "new")
-    if not usage.allowed():
+    if not usage.allowed(user_id):
         log.info("chat blocked=monthly_limit conv=%s", cid)
         _audit(owner, "chat_denied", {"reason": "monthly_limit"})
         raise HTTPException(status_code=429, detail="Monthly limit reached")
@@ -87,7 +89,13 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
         log.info("chat status=provider_error conv=%s err=%s", cid, e)
         _audit(owner, "chat_error", {"reason": "provider_error"})
         raise HTTPException(status_code=502, detail="AI provider error")
-    d = usage.record(tokens)  # the model call is paid for even if saving fails
+    try:
+        d = usage.record(user_id, tokens)  # the model call is paid for even if saving fails
+    except Exception:
+        # The answer already exists and was paid for: still deliver it, and leave a trace.
+        d = None
+        log.warning("usage record failed conv=%s", cid)
+        _audit(owner, "usage_record_failed", {})
     is_new = conversation_id is None
     if is_new:
         conversation_id = conversations.create(user_id)
@@ -97,9 +105,9 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
         "tokens": tokens,
     })
     log.info(
-        "chat status=ok conv=%s tokens=%s ms=%d month_requests=%d/%d",
+        "chat status=ok conv=%s tokens=%s ms=%d month_requests=%s/%d",
         _cid(conversation_id), tokens, int((time.time() - start) * 1000),
-        d["requests"], usage.LIMIT,
+        d["requests"] if d else "?", usage.LIMIT,
     )
     return {"reply": reply, "conversation_id": conversation_id}
 

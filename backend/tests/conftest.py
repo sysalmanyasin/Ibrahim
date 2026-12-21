@@ -9,6 +9,7 @@ os.environ.setdefault("SUPABASE_URL", "https://example.invalid")
 os.environ.setdefault("SUPABASE_SECRET_KEY", "test-secret-not-real")
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 
@@ -23,6 +24,7 @@ class FakeDB:
         self.approvals = []
         self.tasks = []
         self.reminders = []
+        self.usage_monthly = []
         self._clock = 0
         self.audits = []
         self.audit_rows = []
@@ -31,7 +33,8 @@ class FakeDB:
     def _table(self, name):
         tables = {"users": self.users, "devices": self.devices, "conversations": self.conversations,
                   "messages": self.messages, "approvals": self.approvals,
-                  "tasks": self.tasks, "reminders": self.reminders}
+                  "tasks": self.tasks, "reminders": self.reminders,
+                  "usage_monthly": self.usage_monthly}
         assert name in tables, f"unexpected table {name}"
         return tables[name]
 
@@ -127,6 +130,9 @@ class FakeDB:
                 self._clock += 1
                 r.setdefault("status", "pending")
                 r.setdefault("created_at", f"2026-12-20T02:{self._clock // 60:02d}:{self._clock % 60:02d}+00:00")
+            if table == "usage_monthly":
+                if any(x["user_id"] == r["user_id"] and x["month"] == r["month"] for x in self.usage_monthly):
+                    raise HTTPException(status_code=503, detail="Database unavailable")  # primary key clash
             if table == "devices":
                 r.setdefault("registered_at", "2026-01-02T00:00:00Z")
                 r.setdefault("revoked_at", None)
@@ -151,6 +157,13 @@ class FakeDB:
         return [r for r in self.audit_rows if r["event_type"] == event_type]
 
 
+@pytest.fixture(autouse=True)
+def _fresh_auth_limiter(monkeypatch):
+    """Every test starts with an empty, generous login limiter (one test limiter per test)."""
+    import ratelimit
+    monkeypatch.setattr(ratelimit, "auth_limiter", ratelimit.SlidingWindow(limit=1000, window=60))
+
+
 @pytest.fixture
 def fake_db(monkeypatch):
     import db
@@ -163,10 +176,8 @@ def fake_db(monkeypatch):
 
 
 @pytest.fixture
-def client(fake_db, monkeypatch, tmp_path):
+def client(fake_db, monkeypatch):
     import main
-    import usage
-    monkeypatch.setattr(usage, "PATH", str(tmp_path / "usage.json"))
     calls = []
 
     def fake_reply(history, system):

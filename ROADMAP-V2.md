@@ -29,8 +29,8 @@ A private, single-owner personal AI assistant that you own. One central assistan
 | Phase | Name | Result you can see | Effort |
 |---|---|---|---|
 | 0 | Safety housekeeping | Old token gone, `main` protected | DONE 21 Dec 2026 |
-| 1 | Make the repo trustworthy | Green tick on every change, README, full DB recreate | Small |
-| 2 | Close backend gaps | Safe to put online | Small |
+| 1 | Make the repo trustworthy | Green tick on every change, README, full DB recreate | DONE 21 Dec 2026 |
+| 2 | Close backend gaps | Safe to put online | Built, awaiting merge |
 | 3 | Put the backend online | Ibrahim reachable from your phone browser | Small |
 | 4 | Phone web app (PWA) | Login, chat, approvals on your A71 home screen | Medium |
 | 5 | Agent loop v1 | Chat can *propose* a task or reminder, and you approve it | Medium |
@@ -68,7 +68,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 - **0.5** CLOSED 21 Dec 2026 (owner decision): Supabase leaked-password protection is not available on the free plan, so it stays off. Risk is low: one owner, signups off. Revisit only if the Supabase plan changes.
 - **0.4** DONE 21 Dec 2026 (owner decision): the repository stays public.
 
-## Phase 1: Make the repo trustworthy
+## Phase 1: Make the repo trustworthy (DONE 21 Dec 2026)
 
 1. **Building:** Five tiny pull requests. (1.1) A real `README.md` in plain English. (1.2) A `LICENSE` or an explicit "all rights reserved" note, as you choose. (1.3) **GitHub Actions** that runs the 153 tests on every pull request. (1.4) Pin dependency versions so installs are repeatable. (1.5) Add the missing base-table SQL (`users`, `devices`, `conversations`, `messages`, `audit_events`) to `backend/migrations/`, written from the live database, read-only.
 2. **Why:** Right now nothing stops a broken change, and the database cannot be recreated from the repo.
@@ -78,9 +78,9 @@ A private, single-owner personal AI assistant that you own. One central assistan
 6. **Android?** Yes. You only read the tick and merge.
 7. **Cost:** Free (public repo). Private repos use a limited free allowance.
 8. **Test:** Open a pull request that deliberately breaks one test: Actions must go red. Revert it.
-9. **Before next:** 1.1 to 1.5 merged, Actions green on `main`, branch protection now also requires the green check.
+9. **Before next:** DONE 21 Dec 2026. 1.1 to 1.5 are merged (PRs #14, #15, #16). Both checks, `tests (3.11)` and `tests (3.13)`, passed on #16. The workflow file was added by the owner by hand, because GitHub does not let connected tools write to `.github/workflows/`. Restore test: the five SQL files rebuilt the database with 112 of 112 structure lines identical to live. **Still open (owner taps):** make the two checks required in the `Main` ruleset.
 
-## Phase 2: Close backend gaps
+## Phase 2: Close backend gaps (BUILT, awaiting merge)
 
 1. **Building:** (2.1) Move the monthly usage counter from the local file into the database, and count tokens as well as requests. (2.2) Add a strict allowed-origins list (CORS), no wildcard. (2.3) Add a request-size limit. (2.4) Add a rule that clears or fails approvals stuck in "executing" after a crash. (2.5) Add a basic rate limit on `/auth/login` and `/auth/refresh`. (2.6) Make `/health` reveal nothing but "ok".
 2. **Why:** The moment the backend is online, anyone can reach it. These are the cheapest, biggest protections.
@@ -91,6 +91,15 @@ A private, single-owner personal AI assistant that you own. One central assistan
 7. **Cost:** Free.
 8. **Test:** New tests for each item. Restart the server and check the usage number stays. A test that sends an oversize body gets a refusal.
 9. **Before next:** All six merged, tests green, `live_check.py` still passes on your Codespace.
+
+**What was built (21 Dec 2026, tests written first, 204 passed on Python 3.11, 3.12 and 3.13; 51 new tests):**
+- **2.1 Usage in the database.** Table `usage_monthly` (one row per owner per month, in `20261221_phase2_usage_monthly.sql`). Updates are compare-and-set, so two requests at once cannot lose a count. If the check cannot be read, chat is refused. If counting fails after the answer, you still get the answer and an `usage_record_failed` audit row is written. **The table was created in the live Ibrahim-AI Supabase project on 21 Dec 2026 (owner approved; checked afterwards: security switch on, no policies, no access for anon or authenticated, 0 rows).**
+- **2.2 Allowed origins.** `IBRAHIM_ALLOWED_ORIGINS` (comma-separated). Empty by default, meaning no other website gets access. `*` and malformed values stop startup. No credentials, only `GET`/`POST`, only the `Authorization` and `Content-Type` headers.
+- **2.3 Size limit.** Bodies over 64 KiB (`IBRAHIM_MAX_BODY_BYTES`) get 413 before anything runs, including bodies sent without a declared length.
+- **2.4 Stuck approvals.** An approval left `executing` for more than 10 minutes is marked `failed` ("interrupted") and audited. It is never re-run. Checked every time approvals are listed.
+- **2.5 Login rate limit.** 10 attempts a minute (`IBRAHIM_AUTH_RATE_PER_MINUTE`) across `/auth/login` and `/auth/refresh`, per client address, answered with 429 and `Retry-After`. **Phase 3 must start the server so it sees the real client address** (proxy headers); otherwise every request looks like it comes from the host's proxy.
+- **2.6 Health.** Already returned only `{"status":"ok"}`; now pinned by a test.
+- **Not done here (needs your Codespace secrets):** run `backend/scripts/live_check.py` once after the table exists.
 
 ## Phase 3: Put the backend online
 

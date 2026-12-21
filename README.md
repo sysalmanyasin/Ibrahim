@@ -50,7 +50,7 @@ Every pull request, and every change to `main`, runs the same tests on GitHub (`
 
 ## Database files
 
-`backend/migrations/` holds the SQL for all 8 tables, in date order. Running the five files on an empty Postgres database gives the same structure as the live Ibrahim-AI database (compared on 21 Dec 2026: tables, columns, indexes, constraints, security switches and the append-only audit triggers). One data step, linking the owner's login, is shown as a comment in `20261219_phase2_owner_auth_link.sql` so that no account id is published. A full restore procedure comes in Phase 7.
+`backend/migrations/` holds the SQL for every table, in date order. The first five files, run on an empty Postgres database, give the same structure as the live Ibrahim-AI database (compared on 21 Dec 2026: tables, columns, indexes, constraints, security switches and the append-only audit triggers). `20261221_phase2_usage_monthly.sql` adds the monthly usage table; it is applied to Supabase as a separate step that needs the owner's approval, and must be applied before a backend that reads it is run. One data step, linking the owner's login, is shown as a comment in `20261219_phase2_owner_auth_link.sql` so that no account id is published. A full restore procedure comes in Phase 7.
 
 ## Updating dependencies
 
@@ -71,6 +71,9 @@ This needs the owner's own Supabase project and keys. Set these as environment v
 | `IBRAHIM_MONTHLY_LIMIT` | no | Monthly request limit (default 500) |
 | `IBRAHIM_DENY_ACTIONS` | no | Comma-separated actions to always refuse |
 | `IBRAHIM_APPROVAL_TTL_HOURS` | no | Hours an approval stays open (default 24) |
+| `IBRAHIM_ALLOWED_ORIGINS` | no | Websites allowed to call the API from a browser, comma-separated, e.g. `https://app.example`. Empty means none. `*` is refused |
+| `IBRAHIM_MAX_BODY_BYTES` | no | Largest request body accepted (default 65536) |
+| `IBRAHIM_AUTH_RATE_PER_MINUTE` | no | Login and token-refresh attempts per client per minute (default 10) |
 
 Then:
 
