@@ -80,4 +80,4 @@ Check `http://127.0.0.1:8000/health`. An end-to-end check against the real datab
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, all rights are reserved by the owner (Phase 1, step 1.2).
+[MIT](LICENSE). Copyright (c) 2026 Salman Yasin. Anyone may use, copy and change this code, as long as the licence notice is kept.
