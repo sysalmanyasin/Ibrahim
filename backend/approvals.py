@@ -25,6 +25,7 @@ log = logging.getLogger("ibrahim")
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
 TTL = timedelta(hours=int(os.environ.get("IBRAHIM_APPROVAL_TTL_HOURS", "24")))
+EXECUTING_TIMEOUT = timedelta(minutes=10)  # longer than any action should take
 STATUSES = ("pending", "executing", "executed", "failed", "rejected", "expired")
 
 
@@ -129,6 +130,32 @@ def expire_stale(owner):
             })
 
 
+def recover_stuck(owner):
+    """An approval left 'executing' by a crash is marked failed, never run again.
+
+    Running a consequential action a second time could do real harm, so the safe
+    answer is to fail it and let the owner ask again. Returns how many were marked.
+    """
+    rows = db.select("approvals", {
+        "user_id": f"eq.{owner['user_id']}", "status": "eq.executing",
+        "select": "id,action_type,correlation_id,decided_at,created_at",
+    })
+    cutoff = _now() - EXECUTING_TIMEOUT
+    count = 0
+    for r in rows:
+        started = _parse_ts(r["decided_at"] or r["created_at"])
+        if started <= cutoff and _transition(
+            r["id"], owner["user_id"], "executing",
+            {"status": "failed", "result": {"error": "interrupted"}},
+        ):
+            _audit(owner, "approval_interrupted", {
+                "approval_id": r["id"], "action": r["action_type"],
+                "correlation_id": r["correlation_id"],
+            })
+            count += 1
+    return count
+
+
 def approve(owner, approval_id):
     row = _load(owner, approval_id)
     base = {"approval_id": row["id"], "action": row["action_type"],
@@ -196,6 +223,7 @@ def list_approvals(
     owner=Depends(auth.require_owner),
 ):
     expire_stale(owner)
+    recover_stuck(owner)
     rows = db.select("approvals", {
         "user_id": f"eq.{owner['user_id']}", "status": f"eq.{status}",
         "select": "id,action_type,summary,risk,status,payload,result,"
