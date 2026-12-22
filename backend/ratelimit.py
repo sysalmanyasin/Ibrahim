@@ -4,6 +4,7 @@ Used on /auth/login and /auth/refresh to slow down guessing. It lives in this
 process only: a restart clears it, which is fine for a single-owner backend
 with one worker. Blocked attempts are not recorded, so they never extend a block.
 """
+import ipaddress
 import math
 import os
 import threading
@@ -72,9 +73,30 @@ def _per_minute():
 auth_limiter = SlidingWindow(limit=_per_minute(), window=60)
 
 
+def client_key(host):
+    """What counts as 'the same client'.
+
+    An IPv6 visitor owns a whole /64 network (billions of addresses), so the network is
+    counted, not the single address; otherwise one person could change the last half of
+    the address to get unlimited budgets. An IPv4 address written the IPv6 way
+    (::ffff:1.2.3.4) is the same client as the plain IPv4 address.
+    """
+    if not host:
+        return "unknown"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if address.version == 6:
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
 def auth_limit(request: Request):
     """FastAPI dependency for the auth endpoints. Answers 429 when over the limit."""
-    key = request.client.host if request.client else "unknown"
+    key = client_key(request.client.host if request.client else None)
     if not auth_limiter.check(key):
         raise HTTPException(
             status_code=429, detail="Too many attempts, wait a minute",

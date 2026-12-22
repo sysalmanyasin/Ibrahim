@@ -102,3 +102,26 @@ def test_login_and_refresh_share_one_budget(client, monkeypatch):
 def test_other_endpoints_are_not_limited(client, monkeypatch):
     _tight(monkeypatch, limit=1)
     assert [client.get("/health").status_code for _ in range(5)] == [200] * 5
+
+
+# --- who counts as "the same client" ------------------------------------------------
+
+def test_ipv4_addresses_are_their_own_key():
+    assert ratelimit.client_key("198.51.100.7") == "198.51.100.7"
+
+
+def test_ipv6_addresses_in_the_same_network_share_one_key():
+    assert ratelimit.client_key("2001:db8:1:2:aaaa:bbbb:cccc:dddd") == ratelimit.client_key("2001:db8:1:2::1")
+
+
+def test_ipv6_addresses_in_different_networks_have_different_keys():
+    assert ratelimit.client_key("2001:db8:1:2::1") != ratelimit.client_key("2001:db8:1:3::1")
+
+
+def test_an_ipv4_address_written_the_ipv6_way_is_the_same_client():
+    assert ratelimit.client_key("::ffff:198.51.100.7") == ratelimit.client_key("198.51.100.7")
+
+
+def test_something_that_is_not_an_address_is_kept_as_it_is_and_nothing_is_unknown():
+    assert ratelimit.client_key("testclient") == "testclient"
+    assert ratelimit.client_key(None) == "unknown"

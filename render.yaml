@@ -1,0 +1,36 @@
+# Render blueprint for the Ibrahim backend (Phase 3). Read docs/PHASE3-DEPLOY.md first.
+# One free web service. No secret is stored in this file: the three values the owner
+# types in Render are marked "sync: false", and the token-signing secret is made by
+# Render itself. backend/tests/test_deploy_config.py checks all of this on every change.
+services:
+  - type: web
+    name: ibrahim-backend
+    runtime: python
+    plan: free
+    region: singapore        # nearest Render region to the database (Tokyo); fixed once created
+    branch: main
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # --proxy-headers + a restricted --forwarded-allow-ips: the login limit must see the real
+    # visitor, and a header sent from outside must never be believed. NEVER use '*' here, and
+    # never add a PUBLIC range (such as Cloudflare's): anyone can send from a public range, and
+    # uvicorn skips trusted addresses, so that visitor's forged entry would be believed.
+    # Render sets FORWARDED_ALLOW_IPS=* by default for Python services; this explicit flag
+    # overrides it, so never delete the flag.
+    # --workers 1 is explicit because Render's WEB_CONCURRENCY could otherwise raise it, and the
+    # login limit is kept in memory (two workers would give a visitor twice the budget).
+    startCommand: 'uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1,::1,fc00::/7"'
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      # Typed by the owner in Render when the blueprint is first applied:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Made by Render, never shown in any chat or file:
+      - key: IBRAHIM_TOKEN_SECRET
+        generateValue: true
+      # IBRAHIM_ALLOWED_ORIGINS is deliberately not set (no browser app yet; Phase 4 sets it).
