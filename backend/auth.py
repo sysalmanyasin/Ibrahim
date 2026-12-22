@@ -31,6 +31,22 @@ def _unauthorized():
     )
 
 
+def _deny(event=None, **audit):
+    """Refuse a failed login or refresh.
+
+    Failures from everyone together are capped, so a flood from many addresses stops
+    filling the audit table. Only failures come here: a valid login is never blocked.
+    """
+    if not ratelimit.failure_limiter.check("all"):
+        raise HTTPException(
+            status_code=429, detail="Too many attempts, wait a minute",
+            headers={"Retry-After": str(ratelimit.failure_limiter.retry_after("all"))},
+        )
+    if event:
+        db.audit(event, **audit)
+    raise _unauthorized()
+
+
 def _now():
     return datetime.now(timezone.utc)
 
@@ -147,7 +163,10 @@ class RefreshRequest(BaseModel):
 
 @router.post("/login", dependencies=[Depends(ratelimit.auth_limit)])
 def login(req: LoginRequest, authorization: str | None = Header(default=None)):
-    token = _bearer(authorization)
+    try:
+        token = _bearer(authorization)
+    except HTTPException:
+        _deny()
     try:
         key = _jwks().get_signing_key_from_jwt(token).key
         claims = jwt.decode(
@@ -159,13 +178,11 @@ def login(req: LoginRequest, authorization: str | None = Header(default=None)):
         log.error("auth error=jwks_unreachable")
         raise HTTPException(status_code=503, detail="Auth provider unreachable")
     except jwt.PyJWTError:
-        db.audit("login_denied", detail={"reason": "bad_supabase_token"})
-        raise _unauthorized()
+        _deny("login_denied", detail={"reason": "bad_supabase_token"})
 
     owners = db.select("users", {"auth_user_id": f"eq.{claims['sub']}", "select": "id"})
     if not owners:
-        db.audit("login_denied", detail={"reason": "not_owner"})
-        raise _unauthorized()
+        _deny("login_denied", detail={"reason": "not_owner"})
     user_id = owners[0]["id"]
 
     active = db.select("devices", {
@@ -194,27 +211,25 @@ def refresh(req: RefreshRequest):
     try:
         uuid.UUID(device_id)
     except ValueError:
-        raise _unauthorized()
+        _deny()
     rows = db.select("devices", {
         "id": f"eq.{device_id}",
         "select": "id,user_id,revoked_at,refresh_token_hash,refresh_expires_at",
     })
     if not rows:
-        raise _unauthorized()
+        _deny()
     d = rows[0]
     if d["revoked_at"] is not None or not d["refresh_token_hash"]:
-        db.audit("refresh_denied", user_id=d["user_id"], device_id=device_id,
-                 detail={"reason": "revoked"})
-        raise _unauthorized()
+        _deny("refresh_denied", user_id=d["user_id"], device_id=device_id,
+              detail={"reason": "revoked"})
     old_hash = _hash(req.refresh_token)
     if not hmac.compare_digest(d["refresh_token_hash"], old_hash):
-        _revoke(device_id, d["user_id"], "refresh_token_reuse")
-        raise _unauthorized()
+        _revoke(device_id, d["user_id"], "refresh_token_reuse")  # never skipped
+        _deny()
     exp = d["refresh_expires_at"]
     if not exp or _parse_ts(exp) <= _now():
-        db.audit("refresh_denied", user_id=d["user_id"], device_id=device_id,
-                 detail={"reason": "expired"})
-        raise _unauthorized()
+        _deny("refresh_denied", user_id=d["user_id"], device_id=device_id,
+              detail={"reason": "expired"})
 
     new_refresh, new_hash, new_exp = _new_refresh(device_id)
     body = _tokens(d["user_id"], device_id, new_refresh)

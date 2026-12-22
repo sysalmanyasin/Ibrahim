@@ -14,6 +14,7 @@ from collections import deque
 from fastapi import HTTPException, Request
 
 DEFAULT_AUTH_PER_MINUTE = 10
+FAILURES_PER_MINUTE = 30  # from everyone together
 
 
 class SlidingWindow:
@@ -73,6 +74,25 @@ def _per_minute():
 auth_limiter = SlidingWindow(limit=_per_minute(), window=60)
 
 
+failure_limiter = SlidingWindow(limit=FAILURES_PER_MINUTE, window=60)
+
+
+def visitor_address(request):
+    """The address to count attempts against.
+
+    On Render, requests arrive through Cloudflare, which sets CF-Connecting-IP to the
+    real visitor and refuses a request that tries to send its own (checked on the live
+    service, 22 Dec 2026: 403, error 1000). Anywhere else the header is ignored.
+    """
+    if os.environ.get("RENDER") == "true":
+        value = request.headers.get("cf-connecting-ip", "")
+        try:
+            return str(ipaddress.ip_address(value))
+        except ValueError:
+            pass
+    return request.client.host if request.client else None
+
+
 def client_key(host):
     """What counts as 'the same client'.
 
@@ -96,7 +116,7 @@ def client_key(host):
 
 def auth_limit(request: Request):
     """FastAPI dependency for the auth endpoints. Answers 429 when over the limit."""
-    key = client_key(request.client.host if request.client else None)
+    key = client_key(visitor_address(request))
     if not auth_limiter.check(key):
         raise HTTPException(
             status_code=429, detail="Too many attempts, wait a minute",

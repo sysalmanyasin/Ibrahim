@@ -162,6 +162,8 @@ def _fresh_auth_limiter(monkeypatch):
     """Every test starts with an empty, generous login limiter (one test limiter per test)."""
     import ratelimit
     monkeypatch.setattr(ratelimit, "auth_limiter", ratelimit.SlidingWindow(limit=1000, window=60))
+    monkeypatch.setattr(ratelimit, "failure_limiter",
+                        ratelimit.SlidingWindow(limit=1000, window=60), raising=False)
 
 
 @pytest.fixture
