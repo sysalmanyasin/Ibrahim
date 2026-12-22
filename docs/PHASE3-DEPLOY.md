@@ -1,15 +1,17 @@
 # Phase 3: put the backend online (Render, free)
 
 Everything here can be done from an Android phone in Chrome, plus your GitHub Codespace for the checks.
-Nothing here costs money and nothing needs a card. **If any screen ever asks for a card, stop and tell Claude.**
+**Status: DONE 22 Dec 2026. Live at https://ibrahim-backend.onrender.com.**
+
+The service is the free plan and costs nothing to run. **Correction:** Render did ask for a card for verification (the owner reports a refundable payment of about $1). An earlier version of this guide said no card was needed; that was wrong for this account. If any screen ever shows a price other than $0, stop and tell Claude.
 
 ## What was checked first (22 Dec 2026)
 
-Render's own pages were read on 22 Dec 2026: [Free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/environment-variables) and Render's [free-tier article](https://render.com/articles/platforms-with-a-real-free-tier-for-developers-in-2026), which says "No credit card is required." Some older third-party pages say a card is needed; Render's own words win. Only facts that were actually read are listed:
+Render's own pages were read on 22 Dec 2026: [Free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/environment-variables) and Render's [free-tier article](https://render.com/articles/platforms-with-a-real-free-tier-for-developers-in-2026), which says "No credit card is required." **That sentence turned out to be wrong for this account** (see the correction at the top). The other facts below were read from Render's pages on that date; they have not been contradicted so far:
 
 | Question | What Render's pages say |
 |---|---|
-| Card needed? | The article says "No credit card is required." The docs page adds that without a payment method on file Render **suspends** your free services for the rest of the month instead of billing you, if the included amounts run out. |
+| Card needed? | The article says "No credit card is required." **Wrong for this account:** Render asked for a card for verification (refundable payment of about $1, as reported by the owner). The docs page adds that without a payment method on file Render **suspends** your free services for the rest of the month instead of billing you, if the included amounts run out. |
 | Sleep | After **15 minutes** with no inbound request. |
 | Waking up | "About one minute" after the next request. |
 | Hours | **750 free instance hours per workspace per calendar month**, shared by all free services in the workspace. When used up, Render suspends all free web services until the next month. One service awake all month uses about 744 hours, so one fits and a second would not. |
@@ -46,7 +48,12 @@ What Ibrahim does instead:
 
 **One worker:** the counters live in memory, so the start command says `--workers 1` explicitly (Render could otherwise raise the number).
 
-**What I could not verify from here:** exactly what Render's front door writes into the list (Render's public pages do not say). If it ends the list with a public address (for example a Cloudflare address), everybody would share that one budget: too strict, **never unsafe**, and a test proves nobody could dodge the limit in that case either. After you deploy, Claude compares Render's own request log with the address Ibrahim logged. If they differ, one small follow-up change fixes it. The `--limit-check` below proves only that a forged header is not believed; it cannot prove that the real visitor is seen, so do not treat Phase 3 as finished until Claude has done that comparison.
+**Result after deploying (22 Dec 2026):** Render's front door ends the list with a Cloudflare address, so Ibrahim sees **Cloudflare edge addresses (for example 172.69.86.146 and 172.69.86.150), not the visitor's own address.** Render's free plan has no request log, so this was read from Ibrahim's own log through the connected Render account. Consequences, in plain words:
+- A forged header still does nothing. The design failed safe, as the tests promised.
+- The login limit counts per Cloudflare edge address, not per visitor. In your own check, one run of 15 wrong logins was split 10 and 5 over two edge addresses and was never blocked; the next run stayed on one address and was blocked at the 11th. So someone whose attempts land on several edge addresses gets more than 10 tries a minute, and different visitors can share a budget.
+- It is weaker than designed but not wide open: the login still needs the real password. The fix is the first job of Phase 4 (step 0 in the roadmap). Trusting Cloudflare's public addresses is **not** the fix, because that lets a visitor forge their own address.
+
+The `--limit-check` below proves only that a forged header is not believed; it cannot prove that the real visitor is seen.
 
 ## The settings (environment variables)
 
@@ -116,7 +123,7 @@ python scripts/live_check.py https://YOUR-ADDRESS.onrender.com --health-only
 Expected: a line "The server is waking up", then `PASS`, with about 40 to 90 seconds, then "That was a wake-up from sleep". Then run it a second time: it should answer in about a second.
 
 ### G. Tell Claude
-18. Tell Claude in the chat: **"deployed, address is https://YOUR-ADDRESS.onrender.com"** (the address is not a secret). Claude then reads Render's logs (through the connected Render account) and compares the address Render recorded with the address Ibrahim logged, to confirm the login limit sees the real visitor. Only then is Phase 3 closed and the roadmap updated.
+18. Tell Claude in the chat: **"deployed, address is https://YOUR-ADDRESS.onrender.com"** (the address is not a secret). Claude then reads Render's logs (through the connected Render account) and compares the address Render recorded with the address Ibrahim logged, to confirm the login limit sees the real visitor. The comparison was done on 22 Dec 2026 and its result is recorded above.
 
 ### H. The 3-day stability test (before Phase 4)
 Every day for 3 days: open `.../health` on your phone (expect `ok`), and **once a day also run the full live check or send one chat**, because the free Supabase database is paused after 7 days of low activity (see limits). Render can e-mail you if a deploy fails (Render, Account Settings, Notifications). Do not create a second free service in this workspace (it would share the 750 hours).

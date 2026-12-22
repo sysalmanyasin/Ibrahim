@@ -17,12 +17,12 @@ A private personal AI assistant. One owner, one assistant. Anything that matters
 | Chat with the AI model (Gemini), conversations saved in the database | Works |
 | Approval engine: every risky action waits for the owner's yes, with expiry, a tamper check and an audit trail | Built and tested |
 | Tasks and reminders (create and complete or cancel, through approval) | Built and tested. Reminders are stored but never delivered yet |
-| Hosting on Render (free): blueprint, start command with safe proxy settings, live checks for a hosted address | Prepared and tested (Phase 3). Online once the owner applies the blueprint: see [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md) |
+| Hosting on Render (free): blueprint, start command with safe proxy settings, live checks for a hosted address | Online (Phase 3, 22 Dec 2026). Known limit: the login limit counts per Cloudflare edge address, not per visitor; fixed first in Phase 4. See [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md) |
 
 ## What does not work yet
 
 - The chat cannot propose actions yet, so the approval engine is not connected to it (Phase 5).
-- There is no phone app yet (Phase 4). The backend is ready to host (Phase 3) but is only online after the owner follows [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
+- There is no phone app yet (Phase 4). The backend is online (Phase 3) and can be tested from a browser or `live_check.py`; see [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
 - Reminders are not delivered to the phone (Phase 6).
 - No memory, web research, voice, or integrations yet.
 
@@ -99,7 +99,7 @@ Check `http://127.0.0.1:8000/health`. An end-to-end check against the real datab
 
 `render.yaml` describes one free Render web service. The step-by-step phone guide, the settings to enter, the checks to run and the honest limits (sleeps after 15 idle minutes, temporary disk, free-tier hours) are in [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
 
-The server is started with `--proxy-headers` and `--forwarded-allow-ips` limited to Render's private network (never `*`, never a public range), and one worker, so the login limit sees the real visitor and a header sent from outside cannot fake one. `backend/tests/test_deploy_config.py` proves it.
+The server is started with `--proxy-headers` and `--forwarded-allow-ips` limited to Render's private network (never `*`, never a public range), and one worker, so a header sent from outside cannot fake a visitor's address. `backend/tests/test_deploy_config.py` proves that. **Measured after deploying:** Render's front door ends the list with a Cloudflare address, so the limit counts per Cloudflare edge address, not per real visitor. That fails safe but is weaker than designed; the fix is the first task of Phase 4.
 
 Checks against the hosted address (the address must be `https://`):
 
