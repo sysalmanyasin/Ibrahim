@@ -17,11 +17,12 @@ A private personal AI assistant. One owner, one assistant. Anything that matters
 | Chat with the AI model (Gemini), conversations saved in the database | Works |
 | Approval engine: every risky action waits for the owner's yes, with expiry, a tamper check and an audit trail | Built and tested |
 | Tasks and reminders (create and complete or cancel, through approval) | Built and tested. Reminders are stored but never delivered yet |
+| Hosting on Render (free): blueprint, start command with safe proxy settings, live checks for a hosted address | Prepared and tested (Phase 3). Online once the owner applies the blueprint: see [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md) |
 
 ## What does not work yet
 
 - The chat cannot propose actions yet, so the approval engine is not connected to it (Phase 5).
-- There is no phone app and the backend is not hosted online (Phases 3 and 4).
+- There is no phone app yet (Phase 4). The backend is ready to host (Phase 3) but is only online after the owner follows [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
 - Reminders are not delivered to the phone (Phase 6).
 - No memory, web research, voice, or integrations yet.
 
@@ -51,7 +52,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Expected: all tests pass (153 at the time of writing).
+Expected: all tests pass (261 at the time of writing).
 
 ## Automatic checks
 
@@ -93,6 +94,21 @@ uvicorn main:app --reload
 ```
 
 Check `http://127.0.0.1:8000/health`. An end-to-end check against the real database is in `backend/scripts/live_check.py`.
+
+## Run it online (Phase 3)
+
+`render.yaml` describes one free Render web service. The step-by-step phone guide, the settings to enter, the checks to run and the honest limits (sleeps after 15 idle minutes, temporary disk, free-tier hours) are in [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
+
+The server is started with `--proxy-headers` and `--forwarded-allow-ips` limited to Render's private network (never `*`, never a public range), and one worker, so the login limit sees the real visitor and a header sent from outside cannot fake one. `backend/tests/test_deploy_config.py` proves it.
+
+Checks against the hosted address (the address must be `https://`):
+
+```
+cd backend
+python scripts/live_check.py https://YOUR-ADDRESS.onrender.com --health-only   # waits for a sleeping host, no password
+python scripts/live_check.py https://YOUR-ADDRESS.onrender.com --limit-check   # login limit cannot be dodged, no password
+python scripts/live_check.py https://YOUR-ADDRESS.onrender.com                 # the full check (asks for the owner login)
+```
 
 ## Safety rules in short
 
