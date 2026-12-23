@@ -468,8 +468,9 @@ function deviceCard(device, current) {
 }
 
 const PRIVACY = "Your chats are saved in your own Supabase database and sent to Google's Gemini to get replies. "
-  + "If your Gemini key is on the free tier, Google may use them to improve its products and human reviewers may read them, "
-  + "so do not type sensitive or confidential information. "
+  + "Ibrahim uses a paid Gemini key, so Google says it uses them not to improve its products. "
+  + "Google keeps them for 55 days to detect misuse, and its staff may read anything flagged. "
+  + "Do not type passwords or patient details. "
   + "This app keeps a locked sign-in cookie and your theme choice on this phone.";
 
 document.getElementById("openaccount").addEventListener("click", () => openPanel("openaccount", async () => {
