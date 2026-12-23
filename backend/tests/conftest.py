@@ -171,6 +171,9 @@ def _fresh_auth_limiter(monkeypatch):
     """Every test starts with an empty, generous login limiter (one test limiter per test)."""
     import ratelimit
     monkeypatch.setattr(ratelimit, "auth_limiter", ratelimit.SlidingWindow(limit=1000, window=60))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    import history
+    monkeypatch.setattr(history, "generate_reply", lambda h, s: ("{}", 0))
     monkeypatch.setattr(ratelimit, "failure_limiter",
                         ratelimit.SlidingWindow(limit=1000, window=60), raising=False)
 

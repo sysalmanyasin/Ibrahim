@@ -185,10 +185,19 @@ def login(req: LoginRequest, authorization: str | None = Header(default=None)):
         _deny("login_denied", detail={"reason": "not_owner"})
     user_id = owners[0]["id"]
 
-    active = db.select("devices", {
-        "user_id": f"eq.{user_id}", "revoked_at": "is.null", "select": "id",
+    rows = db.select("devices", {
+        "user_id": f"eq.{user_id}", "revoked_at": "is.null",
+        "select": "id,device_name,refresh_expires_at,last_seen_at",
     })
-    if len(active) >= MAX_ACTIVE_DEVICES:
+    # An expired sign-in can never be used again, so it does not count.
+    active = [d for d in rows if not d.get("refresh_expires_at")
+              or datetime.fromisoformat(d["refresh_expires_at"]) > _now()]
+    web = [d for d in active if d.get("device_name") == req.device_name == "Phone web app"]
+    if len(active) >= MAX_ACTIVE_DEVICES and web:
+        # A browser that lost its cookie must not lock the owner out: drop its oldest sign-in.
+        oldest = min(web, key=lambda d: d.get("last_seen_at") or "")
+        _revoke(oldest["id"], user_id, "replaced_at_device_limit")
+    elif len(active) >= MAX_ACTIVE_DEVICES:
         db.audit("login_denied", user_id=user_id, detail={"reason": "device_limit"})
         raise HTTPException(status_code=409, detail="Device limit reached; revoke a device first")
 

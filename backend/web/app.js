@@ -43,18 +43,33 @@ function web(path, options = {}) {
   }));
 }
 
+let renewing = null;
+function renew() {
+  renewing ??= (async () => {
+    const reply = await web("refresh");
+    if (reply.status !== 401 && !reply.ok) throw new Error(reply.status);
+    accessToken = reply.ok ? (await reply.json()).access_token : null;
+    return reply.ok;
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
+
 async function resume() {
-  const reply = await web("refresh");
-  if (reply.status !== 401 && !reply.ok) throw new Error("not ready");
-  accessToken = reply.ok ? (await reply.json()).access_token : null;
-  show(reply.ok);
+  try {
+    show(await renew());
+  } catch (error) {
+    if (error.message !== "429") throw error;
+    show(false); // still offer the sign-in form
+  }
 }
 
 signin.addEventListener("submit", async (event) => {
   event.preventDefault();
   statusLine.textContent = "Signing in…";
   try {
-    const config = await (await fetch("/auth/web/config")).json();
+    const setup = await fetch("/auth/web/config");
+    const config = await setup.json();
+    if (!setup.ok) { statusLine.textContent = config.detail || "Sign-in is not available."; return; }
     const supabase = await fetch(config.supabase_url + "/auth/v1/token?grant_type=password", {
       method: "POST",
       headers: { apikey: config.publishable_key, "Content-Type": "application/json" },
@@ -80,7 +95,7 @@ signin.addEventListener("submit", async (event) => {
 
 signout.addEventListener("click", async () => {
   const reply = await web("logout").catch(() => null);
-  if (reply && reply.ok) show(false);
+  if (reply && (reply.ok || reply.status === 401)) show(false); // 401: already signed out
   else statusLine.textContent = "Could not sign out. Try again.";
 });
 
@@ -91,7 +106,9 @@ const box = document.getElementById("message");
 const send = document.getElementById("send");
 let conversationId = null;
 
+let view = 0;
 function newChat() {
+  view++;
   conversationId = null;
   chatLog.replaceChildren();
   categoryBox.hidden = true;
@@ -102,8 +119,10 @@ function addLine(text, who) {
   const line = document.createElement("p");
   line.textContent = text; // never innerHTML: replies are shown as plain text
   line.className = who;
+  line.dir = "auto"; // Urdu reads right to left
   chatLog.append(line);
   line.scrollIntoView({ block: "nearest" });
+  return line;
 }
 
 composer.addEventListener("submit", async (event) => {
@@ -111,7 +130,8 @@ composer.addEventListener("submit", async (event) => {
   const text = box.value.trim();
   if (!text || send.disabled) return;
   send.disabled = true;
-  addLine(text, "me");
+  const asked = view;
+  const mine = addLine(text, "me");
   box.value = "";
   statusLine.textContent = "Ibrahim is thinking…";
   const post = (body) => fetch("/chat", {
@@ -119,12 +139,14 @@ composer.addEventListener("submit", async (event) => {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
     body: JSON.stringify(body),
   });
-  const renew = () => resume().then(() => accessToken !== null, () => false);
-  const result = await sendMessage(post, renew, text, conversationId);
+  const again = () => renew().catch(() => false);
+  const result = await sendMessage(post, again, text, conversationId);
   send.disabled = false;
+  if (asked !== view) { statusLine.textContent = ""; return; } // another chat is open now
   statusLine.textContent = result.error || "";
   if (result.error) {
     box.value = text; // keep what was typed
+    mine.remove(); // so a retry does not show it twice
     if (result.signedOut) show(false);
   } else {
     conversationId = result.conversationId;
@@ -144,7 +166,10 @@ async function api(path, options = {}) {
   const call = () => fetch(path, { ...options,
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken } });
   let reply = await call();
-  if (reply.status === 401) { await resume(); if (accessToken) reply = await call(); }
+  if (reply.status === 401) {
+    if (await renew()) reply = await call();
+    else show(false);
+  }
   if (!reply.ok) {
     const data = await reply.json().catch(() => ({}));
     const error = new Error(typeof data.detail === "string" ? data.detail : "failed");
@@ -189,7 +214,11 @@ document.getElementById("openhistory").addEventListener("click", () => {
   selectTab("openhistory");
   loadHistory().catch(failed);
 });
-search.addEventListener("input", () => loadHistory().catch(failed));
+let typing;
+search.addEventListener("input", () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => loadHistory().catch(failed), 300);
+});
 filter.addEventListener("change", () => loadHistory().catch(failed));
 categoryBox.addEventListener("change", () => {
   api("/conversations/" + conversationId + "/category",

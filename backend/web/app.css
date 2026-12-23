@@ -29,3 +29,5 @@ main { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction
 #newchat { align-self: flex-start; }
 #composer { margin-top: auto; }
 #panel > button { margin-right: 8px; }
+#log p { scroll-margin-bottom: 240px; }
+#status { position: sticky; top: 0; z-index: 1; background: var(--bg); }

@@ -48,6 +48,8 @@ def login(req: auth.LoginRequest, response: Response,
 
 @router.post("/refresh", dependencies=guards)
 def refresh(response: Response, ibr_rt: str | None = Cookie(default=None)):
+    if not ibr_rt:  # just not signed in: not a failed attempt
+        raise HTTPException(status_code=401, detail="Not signed in")
     return _keep(response, _rotate(ibr_rt))
 
 
