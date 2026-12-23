@@ -158,10 +158,11 @@ A private, single-owner personal AI assistant that you own. One central assistan
 8. **Test:** Install it. Log in. Send a message. Turn on airplane mode: the app shows a clear "offline" message. Log in on a second browser: the devices list shows two devices; revoke one and confirm it is logged out.
 9. **Before next:** You used it from the home screen icon for 3 days without needing Codespaces.
 
-**Status, 23 Dec 2026: built, not yet proven on the phone.**
-- Done: everything in 1, plus history (search, categories), account, devices, usage, theme, privacy. Checked in a test browser with a fake database and fake AI.
-- Not done: independent review, merge, live sign-in and Gemini check, install on the A71, airplane-mode and devices test, 3 days of use.
-- Limits: chat cannot yet create tasks, reminders or approvals (Phase 5 agent loop). Replies are plain text. History covers the newest 100 chats. System font instead of the mockup font.
+**Status, 23 Dec 2026: merged (PR #24) and live; the 3 days of use are still open.**
+- Proven on the Galaxy A71: sign-in, chat in English and Urdu (right to left), home screen install, offline screen, removing devices (checked in the database).
+- Login limit: a forged visitor header is refused by Cloudflare (403), and the live limit check blocked at attempt 11. The app logs no addresses, so per-visitor counting is not fully proven.
+- Two independent reviews ran; their serious findings were fixed. The fixes themselves were not independently reviewed.
+- Still open: 3 days of home screen use (owner); task and reminder names on approval cards; styling and Urdu font; chat cannot yet create tasks, reminders or approvals (Phase 5); no memory across chats (Phase 8).
 
 ## Phase 5: Agent loop v1 (the key milestone)
 
