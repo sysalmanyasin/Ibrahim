@@ -7,8 +7,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 from pydantic import BaseModel, Field
-from ai.provider import generate_reply, ProviderError
-from ibrahim_prompt import SYSTEM_INSTRUCTION
+from ai.provider import ProviderError
+import agent
 import usage
 import auth
 import approvals
@@ -35,8 +35,7 @@ logging.basicConfig(
 log = logging.getLogger("ibrahim")
 
 policy.configure()  # read the owner's policy settings once, at startup
-tasks.register_actions()
-reminders.register_actions()
+agent.register_actions()
 
 app = FastAPI()
 httpguard.install(app, httpguard.origins_from_env())
@@ -101,18 +100,11 @@ def chat(req: ChatRequest, background: BackgroundTasks,
     history.append({"role": "user", "text": req.message})
     start = time.time()
     try:
-        reply, tokens = generate_reply(history, SYSTEM_INSTRUCTION)
+        reply, proposed, tokens = agent.run(owner, history)
     except ProviderError as e:
         log.info("chat status=provider_error conv=%s err=%s", cid, e)
         _audit(owner, "chat_error", {"reason": "provider_error"})
         raise HTTPException(status_code=502, detail="AI provider error")
-    try:
-        d = usage.record(user_id, tokens)  # the model call is paid for even if saving fails
-    except Exception:
-        # The answer already exists and was paid for: still deliver it, and leave a trace.
-        d = None
-        log.warning("usage record failed conv=%s", cid)
-        _audit(owner, "usage_record_failed", {})
     is_new = conversation_id is None
     if is_new:
         conversation_id = conversations.create(user_id)
@@ -124,11 +116,10 @@ def chat(req: ChatRequest, background: BackgroundTasks,
         "tokens": tokens,
     })
     log.info(
-        "chat status=ok conv=%s tokens=%s ms=%d month_requests=%s/%d",
+        "chat status=ok conv=%s tokens=%s ms=%d",
         _cid(conversation_id), tokens, int((time.time() - start) * 1000),
-        d["requests"] if d else "?", usage.LIMIT,
     )
-    return {"reply": reply, "conversation_id": conversation_id}
+    return {"reply": reply, "conversation_id": conversation_id, "approvals": proposed}
 
 
 @app.get("/sw.js")

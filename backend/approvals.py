@@ -202,6 +202,8 @@ def approve(owner, approval_id):
         _transition(row["id"], owner["user_id"], "executing",
                     {"status": "failed", "result": {"error": d.reason}})
         _audit(owner, "action_denied", {**base, "reason": d.reason})
+        if row["action_type"] == "reminder.create" and d.reason == "invalid_payload":
+            raise HTTPException(status_code=403, detail="That time has already passed. Please ask again")
         raise HTTPException(status_code=403, detail=f"No longer allowed: {d.reason}")
 
     try:

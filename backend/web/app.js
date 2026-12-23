@@ -196,6 +196,7 @@ composer.addEventListener("submit", async (event) => {
     const answer = addLine(result.reply, "them"); // a long answer is read from its first line
     answer.scrollIntoView({ block: answer.offsetHeight > scroller.clientHeight ? "start" : "nearest" });
     refreshPending();
+    if (result.approvals) await showProposals(result.approvals, asked);
     if (wide.matches) loadHistory().catch(failed);
   }
 });
@@ -366,6 +367,21 @@ function approvalCard(item) {
     actions.append(button);
   }
   return card;
+}
+
+// Cards under the reply for what was just proposed. Only a tap here can approve.
+async function showProposals(ids, shownIn) {
+  try {
+    const { approvals } = await api("/approvals");
+    if (shownIn !== view) return;
+    for (const item of approvals.filter((a) => ids.includes(a.id))) {
+      const card = approvalCard(item);
+      chatLog.append(card);
+      card.scrollIntoView({ block: "nearest" });
+    }
+  } catch {
+    statusLine.textContent = "Could not load the card. Open Approvals.";
+  }
 }
 
 const empty = (text) => element("p", text, "empty");

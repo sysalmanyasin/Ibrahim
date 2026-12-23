@@ -14,6 +14,8 @@ async function run(answers) {
   let t = await run([reply(200, { reply: "yo", conversation_id: "c1" })]);
   assert.deepStrictEqual(t.result, { reply: "yo", conversationId: "c1" });
   assert.deepStrictEqual(t.calls[0], { message: "hi", conversation_id: "c1" });
+  t = await run([reply(200, { reply: "ok", conversation_id: "c1", approvals: ["a1"] })]);
+  assert.deepStrictEqual(t.result.approvals, ["a1"]);
   t = await run([reply(401), reply(200, { reply: "yo", conversation_id: "c1" })]);
   assert.strictEqual(t.renewed, 1);
   assert.strictEqual(t.calls.length, 2);
