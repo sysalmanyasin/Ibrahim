@@ -107,7 +107,8 @@ def test_a_chat_is_counted_for_its_owner(client, owner_token, fake_db):
     token, user_id, _ = owner_token
     assert _chat(client, token).status_code == 200
     (row,) = fake_db.usage_monthly
-    assert (row["user_id"], row["requests"], row["tokens"]) == (user_id, 1, 7)
+    # A new chat makes two model requests: the reply and its title and category.
+    assert (row["user_id"], row["requests"], row["tokens"]) == (user_id, 2, 7)
 
 
 def test_if_the_usage_check_cannot_be_read_chat_is_refused_and_the_model_is_not_called(

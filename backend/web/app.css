@@ -1,0 +1,33 @@
+:root { color-scheme: light dark; --bg: #F2F6F5; --ink: #11272C; --acc: #12536B; --on: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0C1B1F; --ink: #E8F1F0; --acc: #8FD0D6; --on: #08252B; } }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+main { padding: 24px 20px; }
+button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--acc); color: var(--on); font: inherit; font-weight: 600; }
+label { display: block; margin-bottom: 12px; }
+input { display: block; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; font: inherit; border: 1px solid var(--acc); border-radius: 14px; background: transparent; color: var(--ink); }
+[hidden] { display: none !important; }
+#log p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#log .me { margin-left: 15%; padding: 10px 16px; border-radius: 20px; background: var(--acc); color: var(--on); }
+textarea { display: block; box-sizing: border-box; width: 100%; margin-bottom: 8px; padding: 12px 16px; font: inherit; border: 1px solid var(--acc); border-radius: 20px; background: transparent; color: var(--ink); }
+#composer { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+select { min-height: 44px; margin: 8px 0; font: inherit; }
+#results { list-style: none; padding: 0; }
+#results button { width: 100%; margin-bottom: 8px; padding: 10px 16px; text-align: left; }
+.card { margin: 8px 0; padding: 16px; border: 1px solid var(--acc); border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card button { margin-right: 8px; }
+:root[data-theme="light"] { color-scheme: light; --bg: #F2F6F5; --ink: #11272C; --acc: #12536B; --on: #FFFFFF; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0C1B1F; --ink: #E8F1F0; --acc: #8FD0D6; --on: #08252B; }
+main { max-width: 640px; margin: 0 auto; padding-bottom: 96px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+#openaccount { width: 44px; padding: 0; }
+#composer { bottom: 72px; }
+#tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 4px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
+#tabs button { flex: 1; padding: 0; background: transparent; color: var(--ink); font-weight: 400; }
+#tabs button[aria-current] { background: var(--acc); color: var(--on); font-weight: 600; }
+main { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; }
+#chat { flex: 1; display: flex; flex-direction: column; align-items: stretch; }
+#newchat { align-self: flex-start; }
+#composer { margin-top: auto; }
+#panel > button { margin-right: 8px; }
+#log p { scroll-margin-bottom: 240px; }
+#status { position: sticky; top: 0; z-index: 1; background: var(--bg); }

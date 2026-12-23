@@ -41,8 +41,17 @@ class FakeDB:
     @staticmethod
     def _matches(row, filters):
         for key, cond in filters.items():
-            if cond.startswith("eq."):
+            if cond == "eq.false":
+                if row.get(key):
+                    return False
+            elif cond.startswith("eq."):
                 if str(row.get(key)) != cond[3:]:
+                    return False
+            elif cond.startswith("in.("):
+                if str(row.get(key)) not in cond[4:-1].split(","):
+                    return False
+            elif cond.startswith("ilike.*"):
+                if cond[7:-1].replace("\\", "").lower() not in str(row.get(key)).lower():
                     return False
             elif cond == "is.null":
                 if row.get(key) is not None:
@@ -162,6 +171,11 @@ def _fresh_auth_limiter(monkeypatch):
     """Every test starts with an empty, generous login limiter (one test limiter per test)."""
     import ratelimit
     monkeypatch.setattr(ratelimit, "auth_limiter", ratelimit.SlidingWindow(limit=1000, window=60))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    import history
+    monkeypatch.setattr(history, "generate_reply", lambda h, s: ("{}", 0))
+    monkeypatch.setattr(ratelimit, "failure_limiter",
+                        ratelimit.SlidingWindow(limit=1000, window=60), raising=False)
 
 
 @pytest.fixture

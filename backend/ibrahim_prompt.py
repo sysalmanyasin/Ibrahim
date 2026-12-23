@@ -9,5 +9,5 @@ Principles, in priority order:
 
 Health: give information and decision support only, never a diagnosis.
 
-Style: reply in the language the user writes in (English or Urdu). Be brief, clear and calm.
+Style: reply in the language the user writes in (English or Urdu). Be brief, clear and calm. Write plain text without Markdown symbols.
 """

@@ -2,7 +2,10 @@ import hashlib
 import logging
 import os
 import time
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from typing import Literal
 from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
@@ -11,10 +14,13 @@ import auth
 import approvals
 import conversations
 import db
+import history as chat_history
+import icons
 import httpguard
 import policy
 import reminders
 import tasks
+import web_auth
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -35,9 +41,19 @@ reminders.register_actions()
 app = FastAPI()
 httpguard.install(app, httpguard.origins_from_env())
 app.include_router(auth.router)
+app.include_router(web_auth.router)
+app.include_router(chat_history.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
 app.include_router(reminders.router)
+
+WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+
+@app.get("/")
+def home():
+    return FileResponse(os.path.join(WEB_DIR, "index.html"))
 
 
 class ChatRequest(BaseModel):
@@ -63,7 +79,8 @@ def _audit(owner, event_type, detail):
 
 
 @app.post("/chat")
-def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
+def chat(req: ChatRequest, background: BackgroundTasks,
+         owner=Depends(auth.require_owner)):
     user_id = owner["user_id"]
     conversation_id = None
     if req.conversation_id is not None:
@@ -100,6 +117,8 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
     if is_new:
         conversation_id = conversations.create(user_id)
     conversations.save_exchange(user_id, conversation_id, req.message, reply)
+    if is_new:
+        background.add_task(chat_history.label, user_id, conversation_id, req.message)
     _audit(owner, "chat_ok", {
         "conversation_id": conversation_id, "new_conversation": is_new,
         "tokens": tokens,
@@ -110,6 +129,22 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
         d["requests"] if d else "?", usage.LIMIT,
     )
     return {"reply": reply, "conversation_id": conversation_id}
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Served from the root so its scope covers the whole app.
+    return FileResponse(os.path.join(WEB_DIR, "sw.js"), media_type="text/javascript")
+
+
+@app.get("/icons/{size}.png")
+def icon(size: Literal["192", "512"]):
+    return Response(icons.png(int(size)), media_type="image/png")
+
+
+@app.get("/usage")
+def usage_summary(owner=Depends(auth.require_owner)):
+    return usage.summary(owner["user_id"])
 
 
 @app.get("/health")

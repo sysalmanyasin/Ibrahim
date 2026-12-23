@@ -59,3 +59,10 @@ def record(user_id, tokens):
         if done:
             return {"requests": old["requests"] + 1, "tokens": old["tokens"] + tokens}
     raise RuntimeError("usage_record_conflict")
+
+
+def summary(user_id):
+    month = _month()
+    rows = db.select("usage_monthly", {**_where(user_id, month), "select": "requests,tokens"})
+    row = rows[0] if rows else {"requests": 0, "tokens": 0}
+    return {"month": month, "requests": row["requests"], "tokens": row["tokens"], "limit": LIMIT}
