@@ -38,6 +38,7 @@ function show(signedIn) {
     agendaBox.replaceChildren();
     add.reset();
     add.hidden = true;
+    openAdd.hidden = true;
   }
   paint();
   newChat();
@@ -133,6 +134,8 @@ let conversationId = null;
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const scroller = document.getElementById("scroll");
 const welcome = document.getElementById("welcome");
+const add = document.getElementById("add");
+const openAdd = document.getElementById("openadd");
 // Nastaliq needs tall lines, so only mostly-Urdu text gets them.
 const isUrdu = (text) => (text.match(/[\u0600-\u06FF]/g) || []).length > (text.match(/[A-Za-z]/g) || []).length;
 
@@ -154,6 +157,7 @@ function newChat(id = null) {
   chatLog.replaceChildren();
   categoryBox.value = "";
   document.getElementById("confirm").replaceChildren();
+  if (!add.hidden) showAdd(false);
   selectTab("openchat");
   restoreDraft(); // after the box is on screen, so it can be measured
   scroller.scrollTop = 0;
@@ -443,7 +447,8 @@ function entry(title, meta, extra = "") {
   const node = element("div", "", "item");
   const name = element("p", title);
   name.dir = "auto";
-  node.append(name, element("p", meta, "meta"));
+  node.append(name);
+  if (meta) node.append(element("p", meta, "meta"));
   if (extra) { const more = element("p", extra, "meta"); more.dir = "auto"; node.append(more); }
   return node;
 }
@@ -473,14 +478,24 @@ document.getElementById("openapprovals").addEventListener("click", () => openPan
 const propose = (action, payload) => api("/approvals/propose",
   { method: "POST", body: JSON.stringify({ action_type: action, payload }) });
 
-// An action that cannot be undone takes two taps.
-function twoTap(label, confirm, run) {
+function icon(path) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const line = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
+}
+
+// An action that cannot be undone takes two taps: the icon first turns into a question.
+function twoTap(path, name, confirm, run) {
   let armed = false;
-  const button = actionButton(label, async () => {
+  const button = actionButton("", async () => {
     if (!armed) {
-      armed = true;
-      button.textContent = confirm;
-      setTimeout(() => { armed = false; button.textContent = label; }, 4000);
+      arm(true);
+      setTimeout(() => arm(false), 4000);
       return;
     }
     button.disabled = true;
@@ -489,24 +504,34 @@ function twoTap(label, confirm, run) {
       button.disabled = false;
     }
   });
+  function arm(on) {
+    armed = on;
+    button.className = on ? "act armed" : "act";
+    button.replaceChildren(on ? confirm : icon(path));
+    button.setAttribute("aria-label", on ? confirm + " " + name : name);
+  }
+  arm(false);
   return button;
 }
 
+const TICK = "M5 12.5l4.5 4.5L19 7.5";
+const CROSS = "M7 7l10 10M17 7L7 17";
+
 function listRow(kind, item, group, reload) {
   const task = kind === "tasks";
-  const due = task ? item.due_at : item.remind_at;
-  const row = entry(task ? item.title : item.text,
-    (group === "overdue" ? "Overdue: " : "") + when(due), task ? item.notes || "" : "");
+  const title = task ? item.title : item.text;
+  const due = shortWhen(task ? item.due_at : item.remind_at);
+  const about = [task ? "" : "Reminder", due, task ? item.notes : ""];
+  const row = entry(title, about.filter(Boolean).join(" \u00b7 "));
   row.classList.add("entry", group);
-  const button = twoTap(task ? "Done" : "Cancel", task ? "Tap to finish" : "Tap to cancel", async () => {
-    // The second tap is the owner's yes: queue the change, then approve it.
-    const asked = await propose(task ? "task.complete" : "reminder.cancel",
-      task ? { task_id: item.id } : { reminder_id: item.id });
-    await api("/approvals/" + asked.id + "/approve", { method: "POST" });
-    await reload();
-  });
-  button.setAttribute("aria-label", (task ? "Finish " : "Cancel ") + (task ? item.title : item.text));
-  row.append(button);
+  row.append(twoTap(task ? TICK : CROSS, (task ? "Finish " : "Cancel ") + title,
+    task ? "Done?" : "Cancel?", async () => {
+      // The second tap is the owner's yes: queue the change, then approve it.
+      const asked = await propose(task ? "task.complete" : "reminder.cancel",
+        task ? { task_id: item.id } : { reminder_id: item.id });
+      await api("/approvals/" + asked.id + "/approve", { method: "POST" });
+      await reload();
+    }));
   return row;
 }
 
@@ -558,9 +583,9 @@ async function loadToday() {
     }
     nodes.push(...section("overdue", "Overdue", 3), ...section("today", "Today", 5), ...section("later", "Coming up", 3));
     const due = all.filter((one) => one.group === "overdue" || one.group === "today");
-    if (!due.length) nodes.push(empty("Nothing is due today."));
-    else {
-      const plan = actionButton("Plan my day with Ibrahim", () => {
+    if (!all.length) nodes.push(empty("Nothing is waiting for you today."));
+    if (due.length) {
+      const plan = actionButton("Plan my day", () => {
         box.value = planMessage(due.slice(0, 20).map((one) => ({ title: one.title, when: when(one.due) })));
         fitBox();
         box.focus();
@@ -570,13 +595,18 @@ async function loadToday() {
       nodes.push(plan);
     }
     agendaBox.replaceChildren(...nodes);
-    add.hidden = false;
+    openAdd.hidden = !add.hidden;
   } catch {
     if (mine === drawn) agendaBox.replaceChildren(empty("Could not load your day."), actionButton("Try again", loadToday));
   }
 }
 
-const add = document.getElementById("add");
+function showAdd(open) {
+  add.hidden = !open;
+  openAdd.hidden = open;
+}
+openAdd.addEventListener("click", () => { showAdd(true); add.elements.addtext.focus(); });
+document.getElementById("closeadd").addEventListener("click", () => { add.reset(); showAdd(false); openAdd.focus(); });
 add.addEventListener("submit", async (event) => {
   event.preventDefault();
   const kind = event.submitter?.value || "tasks";
@@ -590,6 +620,7 @@ add.addEventListener("submit", async (event) => {
     const asked = await propose(kind === "tasks" ? "task.create" : "reminder.create",
       kind === "tasks" ? { title: text, due_at: time } : { text, remind_at: time });
     add.reset();
+    showAdd(false);
     statusLine.textContent = "Check it, then approve.";
     document.getElementById("confirm").replaceChildren(approvalCard(asked, loadToday));
     refreshPending();

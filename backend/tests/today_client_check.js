@@ -20,3 +20,11 @@ assert.strictEqual(plain("| Item | Qty |\n|---|---|\n| Panadol | 40 |"), "Item |
 // Things that only look like Markdown stay as they are.
 assert.strictEqual(plain("2 * 3 * 4 and file_name_here"), "2 * 3 * 4 and file_name_here");
 assert.strictEqual(plain("```\n**raw**\n```"), "```\n**raw**\n```");
+
+// Short dates for list rows; approval cards keep the full date.
+const { shortWhen } = require("../web/today.js");
+assert.strictEqual(shortWhen(null, now), "");
+assert.strictEqual(shortWhen("2026-12-23T18:00:00Z", now), "Today 23:00");
+assert.strictEqual(shortWhen("2026-12-24T05:00:00Z", now), "Tomorrow 10:00");
+assert.strictEqual(shortWhen("2026-12-28T05:00:00Z", now), "Mon 28 Dec, 10:00");
+assert.strictEqual(shortWhen("2027-01-04T05:00:00Z", now), "4 Jan 2027, 10:00");
