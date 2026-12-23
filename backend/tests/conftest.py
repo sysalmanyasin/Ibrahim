@@ -41,8 +41,17 @@ class FakeDB:
     @staticmethod
     def _matches(row, filters):
         for key, cond in filters.items():
-            if cond.startswith("eq."):
+            if cond == "eq.false":
+                if row.get(key):
+                    return False
+            elif cond.startswith("eq."):
                 if str(row.get(key)) != cond[3:]:
+                    return False
+            elif cond.startswith("in.("):
+                if str(row.get(key)) not in cond[4:-1].split(","):
+                    return False
+            elif cond.startswith("ilike.*"):
+                if cond[7:-1].replace("\\", "").lower() not in str(row.get(key)).lower():
                     return False
             elif cond == "is.null":
                 if row.get(key) is not None:

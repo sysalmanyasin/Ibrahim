@@ -19,6 +19,13 @@
 <button>Sign in</button>
 </form>
 <section id="chat" hidden>
+<button id="openhistory" type="button">History</button>
+<div id="history" hidden>
+<input id="search" type="search" aria-label="Search conversations" placeholder="Search your conversations">
+<select id="filter" aria-label="Category"><option value="">All categories</option><option>Work</option><option>Family</option><option>Personal</option><option>Learning</option><option>Other</option></select>
+<ul id="results"></ul>
+</div>
+<select id="category" aria-label="Category of this chat" hidden><option value="" disabled>Choose category</option><option>Work</option><option>Family</option><option>Personal</option><option>Learning</option><option>Other</option></select>
 <div id="log" aria-live="polite"></div>
 <form id="composer">
 <textarea id="message" rows="2" aria-label="Message Ibrahim" placeholder="Message Ibrahim" required></textarea>

@@ -88,6 +88,8 @@ let conversationId = null;
 function newChat() {
   conversationId = null;
   chatLog.replaceChildren();
+  categoryBox.hidden = true;
+  historyPanel.hidden = true;
 }
 
 function addLine(text, who) {
@@ -125,6 +127,64 @@ composer.addEventListener("submit", async (event) => {
 });
 
 document.getElementById("newchat").addEventListener("click", newChat);
+
+const historyPanel = document.getElementById("history");
+const search = document.getElementById("search");
+const filter = document.getElementById("filter");
+const results = document.getElementById("results");
+const categoryBox = document.getElementById("category");
+
+async function api(path, options = {}) {
+  const call = () => fetch(path, { ...options,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken } });
+  let reply = await call();
+  if (reply.status === 401) { await resume(); if (accessToken) reply = await call(); }
+  if (!reply.ok) throw new Error("failed");
+  return reply.json();
+}
+
+const failed = () => { statusLine.textContent = "Could not load history. Try again."; };
+
+async function openChat(item) {
+  const rows = await api("/conversations/" + item.id);
+  newChat();
+  conversationId = item.id;
+  categoryBox.value = item.category || "";
+  categoryBox.hidden = false;
+  rows.forEach((m) => addLine(m.content, m.role === "user" ? "me" : "them"));
+}
+
+let latest = 0; // ignore a slow, older search that answers late
+async function loadHistory() {
+  const mine = ++latest;
+  const query = new URLSearchParams({ q: search.value });
+  if (filter.value) query.set("category", filter.value);
+  const items = await api("/conversations?" + query);
+  if (mine !== latest) return;
+  results.replaceChildren(...items.map((item) => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = (item.title || "Untitled chat") + " · " + (item.category || "Unsorted")
+      + " · " + new Date(item.updated_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" });
+    button.addEventListener("click", () => openChat(item).catch(failed));
+    row.append(button);
+    return row;
+  }));
+  statusLine.textContent = items.length ? "" : "No conversations found.";
+}
+
+document.getElementById("openhistory").addEventListener("click", () => {
+  historyPanel.hidden = !historyPanel.hidden;
+  if (!historyPanel.hidden) loadHistory().catch(failed);
+});
+search.addEventListener("input", () => loadHistory().catch(failed));
+filter.addEventListener("change", () => loadHistory().catch(failed));
+categoryBox.addEventListener("change", () => {
+  api("/conversations/" + conversationId + "/category",
+    { method: "POST", body: JSON.stringify({ category: categoryBox.value }) })
+    .catch(() => { statusLine.textContent = "Could not change the category."; });
+});
 
 retry.addEventListener("click", connect);
 connect();

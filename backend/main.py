@@ -2,7 +2,7 @@ import hashlib
 import logging
 import os
 import time
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -13,6 +13,7 @@ import auth
 import approvals
 import conversations
 import db
+import history as chat_history
 import httpguard
 import policy
 import reminders
@@ -39,6 +40,7 @@ app = FastAPI()
 httpguard.install(app, httpguard.origins_from_env())
 app.include_router(auth.router)
 app.include_router(web_auth.router)
+app.include_router(chat_history.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
 app.include_router(reminders.router)
@@ -75,7 +77,8 @@ def _audit(owner, event_type, detail):
 
 
 @app.post("/chat")
-def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
+def chat(req: ChatRequest, background: BackgroundTasks,
+         owner=Depends(auth.require_owner)):
     user_id = owner["user_id"]
     conversation_id = None
     if req.conversation_id is not None:
@@ -112,6 +115,8 @@ def chat(req: ChatRequest, owner=Depends(auth.require_owner)):
     if is_new:
         conversation_id = conversations.create(user_id)
     conversations.save_exchange(user_id, conversation_id, req.message, reply)
+    if is_new:
+        background.add_task(chat_history.label, user_id, conversation_id, req.message)
     _audit(owner, "chat_ok", {
         "conversation_id": conversation_id, "new_conversation": is_new,
         "tokens": tokens,
