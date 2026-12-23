@@ -17,6 +17,7 @@ import httpguard
 import policy
 import reminders
 import tasks
+import web_auth
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -37,6 +38,7 @@ reminders.register_actions()
 app = FastAPI()
 httpguard.install(app, httpguard.origins_from_env())
 app.include_router(auth.router)
+app.include_router(web_auth.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
 app.include_router(reminders.router)

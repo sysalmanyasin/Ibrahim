@@ -104,9 +104,15 @@ class SecurityHeaders:
         path = scope["path"]
         cache = b"no-cache" if path == "/" or path.startswith("/web/") else b"no-store"
 
+        supabase = os.environ.get("SUPABASE_URL", "").rstrip("/")
+        headers = SECURITY_HEADERS
+        if supabase.startswith("https://"):
+            own = b"connect-src 'self'"
+            headers = [(k, v.replace(own, own + b" " + supabase.encode())) for k, v in headers]
+
         async def add_headers(message):
             if message["type"] == "http.response.start":
-                message["headers"] = list(message.get("headers", [])) + SECURITY_HEADERS + [
+                message["headers"] = list(message.get("headers", [])) + headers + [
                     (b"cache-control", cache)]
             await send(message)
 
