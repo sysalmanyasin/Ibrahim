@@ -344,11 +344,12 @@ function approvalCard(item) {
     details.append(row);
   }
   const card = element("div", "", "card");
-  const heading = element("h3", summary.replace(isoTime, when));
+  const heading = element("h3", summary);
   heading.dir = "auto";
   const actions = element("div", "", "actions");
   card.append(heading, details, element("p", expiry, "meta"), actions);
-  for (const [word, path] of [["Reject", "reject"], ["Approve", "approve"]]) {
+  const choices = [["Reject", "reject"], ["Approve", "approve"]];
+  for (const [word, path] of choices.slice(0, canApprove(item) ? 2 : 1)) {
     const button = actionButton(word, async () => {
       card.querySelectorAll("button").forEach((b) => { b.disabled = true; }); // no double taps
       try {
