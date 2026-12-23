@@ -15,6 +15,16 @@ function approvalLines(item) {
       if (/^\d{4}-\d\d-\d\dT/.test(text)) text = when(text);
       return k.replace(/_/g, " ") + ": " + oneLine(text); // a value can never fake a new line
     });
-  return [oneLine(item.summary), ...details, item.risk + " risk. Expires " + when(item.expires_at)];
+  return [oneLine(item.summary), ...details, item.risk.charAt(0).toUpperCase() + item.risk.slice(1) + " risk. Expires " + when(item.expires_at)];
 }
-if (typeof module !== "undefined") module.exports = { when, approvalLines };
+// Replies are shown as text, so drop the Markdown marks the model sometimes adds anyway.
+function plain(text) {
+  if (text.includes("```")) return text; // code keeps every character
+  return text
+    .replace(/^\s*\|?[ \t:|-]*-{3,}[ \t:|-]*\r?\n/gm, "") // table divider rows
+    .replace(/^\|[ \t]*(.*?)[ \t]*\|[ \t]*$/gm, "$1")
+    .replace(/^#{1,6}[ \t]+/gm, "")
+    .replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1");
+}
+if (typeof module !== "undefined") module.exports = { when, approvalLines, plain };

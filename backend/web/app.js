@@ -32,6 +32,14 @@ function show(signedIn) {
   drawer.hidden = !signedIn;
   chat.hidden = !signedIn;
   document.body.classList.toggle("out", !signedIn);
+  if (!signedIn) {
+    drafts.clear(); box.value = ""; conversationId = null;
+    drawn++; // drop a Today reply that arrives after signing out
+    agendaBox.replaceChildren();
+    add.reset();
+    add.hidden = true;
+  }
+  paint();
   newChat();
   statusLine.textContent = "";
   if (signedIn) {
@@ -122,23 +130,38 @@ const box = document.getElementById("message");
 const send = document.getElementById("send");
 let conversationId = null;
 
+const themeColor = document.querySelector('meta[name="theme-color"]');
 const scroller = document.getElementById("scroll");
 const welcome = document.getElementById("welcome");
 // Nastaliq needs tall lines, so only mostly-Urdu text gets them.
 const isUrdu = (text) => (text.match(/[\u0600-\u06FF]/g) || []).length > (text.match(/[A-Za-z]/g) || []).length;
 
+// What is typed stays with the chat it was typed in.
+const drafts = new Map();
+const chatKey = () => conversationId || "new";
+function keepDraft() { if (box.value) drafts.set(chatKey(), box.value); else drafts.delete(chatKey()); }
+function restoreDraft() { box.value = drafts.get(chatKey()) || ""; fitBox(); }
+
 let view = 0;
-function newChat() {
+let opening = 0; // the latest chat or screen asked for wins
+let chatTitle = "";
+function newChat(id = null) {
+  keepDraft();
   view++;
-  conversationId = null;
+  opening++;
+  conversationId = id;
+  chatTitle = "";
   chatLog.replaceChildren();
   categoryBox.value = "";
+  document.getElementById("confirm").replaceChildren();
   selectTab("openchat");
+  restoreDraft(); // after the box is on screen, so it can be measured
+  scroller.scrollTop = 0;
 }
 
 function addLine(text, who) {
   const line = document.createElement("p");
-  line.textContent = text; // never innerHTML: replies are shown as plain text
+  line.textContent = who === "them" ? plain(text) : text; // never innerHTML: replies are shown as plain text
   line.className = who;
   line.dir = "auto"; // Urdu reads right to left
   if (isUrdu(text)) line.lang = "ur";
@@ -169,8 +192,10 @@ composer.addEventListener("submit", async (event) => {
   if (!text || sending) return;
   sending = true;
   const asked = view;
+  const key = chatKey();
   const mine = addLine(text, "me");
   box.value = "";
+  drafts.delete(key);
   fitBox();
   toEnd();
   statusLine.textContent = "Ibrahim is thinking…";
@@ -183,7 +208,18 @@ composer.addEventListener("submit", async (event) => {
   const result = await sendMessage(post, again, text, conversationId);
   sending = false;
   fitBox();
-  if (asked !== view) { statusLine.textContent = ""; return; } // another chat is open now
+  if (asked !== view) { // another chat is open now
+    statusLine.textContent = "";
+    if (result.signedOut) show(false);
+    else if (result.error) {
+      const here = chatKey() === key;
+      const typed = here ? box.value : drafts.get(key);
+      drafts.set(key, typed ? text + "\n" + typed : text); // keep both
+      if (here) restoreDraft();
+      statusLine.textContent = "Your message in the other chat did not send. It is saved there.";
+    }
+    return;
+  }
   statusLine.textContent = result.error || "";
   if (result.error) {
     box.value = text; // keep what was typed
@@ -192,7 +228,10 @@ composer.addEventListener("submit", async (event) => {
     welcome.hidden = chatLog.children.length > 0;
     if (result.signedOut) show(false);
   } else {
+    if (!conversationId) chatTitle = text.slice(0, 40);
     conversationId = result.conversationId;
+    if (box.value) drafts.delete("new");
+    if (!chatLog.hidden) selectTab("openchat");
     const answer = addLine(result.reply, "them"); // a long answer is read from its first line
     answer.scrollIntoView({ block: answer.offsetHeight > scroller.clientHeight ? "start" : "nearest" });
     refreshPending();
@@ -200,7 +239,7 @@ composer.addEventListener("submit", async (event) => {
   }
 });
 
-document.getElementById("newchat").addEventListener("click", newChat);
+document.getElementById("newchat").addEventListener("click", () => newChat());
 
 const historyPanel = document.getElementById("history");
 const search = document.getElementById("search");
@@ -229,9 +268,11 @@ const note = (text, className = "note") => element("li", text, className);
 const failed = () => { results.replaceChildren(note("Could not load your chats. Try again.")); };
 
 async function openChat(item) {
+  const mine = ++opening;
   const rows = await api("/conversations/" + item.id);
-  newChat();
-  conversationId = item.id;
+  if (mine !== opening) return; // something else was opened meanwhile
+  newChat(item.id);
+  chatTitle = item.title || "Untitled chat";
   categoryBox.value = item.category || "";
   selectTab("openchat");
   rows.forEach((m) => addLine(m.content, m.role === "user" ? "me" : "them"));
@@ -284,6 +325,7 @@ function openDrawer(open) {
   main.inert = over; // the chat behind cannot be tapped or tabbed to
   menu.setAttribute("aria-expanded", String(over));
   if (was && !over) menu.focus();
+  if (over) keepBack();
 }
 menu.addEventListener("click", () => {
   openDrawer(true);
@@ -312,6 +354,17 @@ categoryBox.addEventListener("change", () => {
 
 const panel = document.getElementById("panel");
 
+// One spare history entry, so the phone's Back button goes back inside the app.
+const deep = () => drawer.classList.contains("open") || !panel.hidden || Boolean(conversationId);
+function keepBack() { if (!window.history.state?.deep) window.history.pushState({ deep: true }, ""); }
+window.addEventListener("popstate", () => {
+  if (chat.hidden || !deep()) { window.history.back(); return; } // nothing to close: leave
+  if (drawer.classList.contains("open")) openDrawer(false);
+  else if (!panel.hidden) { selectTab("openchat"); statusLine.textContent = ""; } // back to the same chat
+  else { newChat(); statusLine.textContent = ""; }
+  if (deep()) keepBack();
+});
+
 function element(tag, text, className = "") {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -331,7 +384,7 @@ function refreshPending() {
 
 const isoTime = /\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)/g;
 
-function approvalCard(item) {
+function approvalCard(item, done = () => {}) {
   const [summary, ...rest] = approvalLines(item);
   const expiry = rest.pop();
   const details = document.createElement("dl");
@@ -355,6 +408,7 @@ function approvalCard(item) {
         const result = await api("/approvals/" + item.id + "/" + path, { method: "POST" });
         card.replaceChildren(heading, element("p", "Result: " + result.status, "meta"));
         refreshPending();
+        done();
       } catch (error) {
         // Not re-enabled: reopen the screen to see where it stands.
         card.append(element("p", (error.answered ? "Not done: " + error.message : "No confirmation")
@@ -380,6 +434,7 @@ function entry(title, meta, extra = "") {
 let asked = 0;
 async function openPanel(name, load) {
   const mine = ++asked;
+  opening++;
   selectTab(name);
   openDrawer(false);
   panel.replaceChildren(empty("Loading…"));
@@ -394,22 +449,142 @@ async function openPanel(name, load) {
 document.getElementById("openapprovals").addEventListener("click", () => openPanel("openapprovals", async () => {
   const { approvals } = await api("/approvals");
   showPending(approvals.length);
-  return approvals.length ? approvals.map(approvalCard)
+  return approvals.length ? approvals.map((item) => approvalCard(item))
     : [empty("Nothing is waiting for your approval.")];
 }));
 
-document.getElementById("openlists").addEventListener("click", () => openPanel("openlists", async () => {
-  const [{ tasks }, { reminders }] = await Promise.all([api("/tasks"), api("/reminders")]);
-  return [
-    element("h2", "Tasks"),
-    ...(tasks.length ? tasks.map((t) => entry(t.title, when(t.due_at), t.notes || "")) : [empty("No open tasks.")]),
-    element("h2", "Reminders"),
-    ...(reminders.length ? reminders.map((r) => entry(r.text, when(r.remind_at))) : [empty("No reminders.")]),
-  ];
-}));
+const propose = (action, payload) => api("/approvals/propose",
+  { method: "POST", body: JSON.stringify({ action_type: action, payload }) });
 
-const themeColor = document.querySelector('meta[name="theme-color"]');
-const paint = () => { themeColor.content = getComputedStyle(document.body).backgroundColor; };
+// An action that cannot be undone takes two taps.
+function twoTap(label, confirm, run) {
+  let armed = false;
+  const button = actionButton(label, async () => {
+    if (!armed) {
+      armed = true;
+      button.textContent = confirm;
+      setTimeout(() => { armed = false; button.textContent = label; }, 4000);
+      return;
+    }
+    button.disabled = true;
+    try { await run(); } catch (error) {
+      statusLine.textContent = error.answered ? "Not done: " + error.message : "No confirmation. Check the list again.";
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function listRow(kind, item, group, reload) {
+  const task = kind === "tasks";
+  const due = task ? item.due_at : item.remind_at;
+  const row = entry(task ? item.title : item.text,
+    (group === "overdue" ? "Overdue: " : "") + when(due), task ? item.notes || "" : "");
+  row.classList.add("entry", group);
+  const button = twoTap(task ? "Done" : "Cancel", task ? "Tap to finish" : "Tap to cancel", async () => {
+    // The second tap is the owner's yes: queue the change, then approve it.
+    const asked = await propose(task ? "task.complete" : "reminder.cancel",
+      task ? { task_id: item.id } : { reminder_id: item.id });
+    await api("/approvals/" + asked.id + "/approve", { method: "POST" });
+    await reload();
+  });
+  button.setAttribute("aria-label", (task ? "Finish " : "Cancel ") + (task ? item.title : item.text));
+  row.append(button);
+  return row;
+}
+
+// Tasks and reminders together, soonest first, grouped by when they are due.
+async function agenda(reload) {
+  const [{ tasks }, { reminders }] = await Promise.all([api("/tasks?limit=200"), api("/reminders?limit=200")]);
+  const all = [
+    ...tasks.map((item) => ({ kind: "tasks", item, due: item.due_at, title: item.title })),
+    ...reminders.map((item) => ({ kind: "reminders", item, due: item.remind_at, title: item.text })),
+  ].sort((a, b) => (Date.parse(a.due) || Infinity) - (Date.parse(b.due) || Infinity));
+  for (const one of all) one.group = dueGroup(one.due);
+  const section = (group, heading, limit = Infinity) => {
+    const found = all.filter((one) => one.group === group);
+    if (!found.length) return [];
+    const rows = found.slice(0, limit).map((one) => listRow(one.kind, one.item, group, reload));
+    if (found.length > limit) rows.push(actionButton("See all " + found.length, showLists));
+    return [element("h3", heading, group), ...rows];
+  };
+  return { all, section };
+}
+
+const showLists = () => openPanel("openlists", async () => {
+  const { all, section } = await agenda(showLists);
+  return all.length ? [...section("overdue", "Overdue"), ...section("today", "Today"),
+    ...section("later", "Coming up"), ...section("none", "No date")]
+    : [empty("No tasks or reminders. Add one from a new chat.")];
+});
+document.getElementById("openlists").addEventListener("click", showLists);
+
+const showApprovals = () => document.getElementById("openapprovals").click();
+const agendaBox = document.getElementById("agenda");
+let drawn = 0;
+async function loadToday() {
+  if (chat.hidden) return;
+  const mine = ++drawn;
+  document.getElementById("date").textContent = new Date().toLocaleDateString("en-GB",
+    { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long" });
+  if (!agendaBox.children.length) agendaBox.replaceChildren(empty("Loading your day…"));
+  try {
+    const [{ all, section }, { approvals }] = await Promise.all([agenda(loadToday), api("/approvals")]);
+    if (mine !== drawn) return;
+    showPending(approvals.length);
+    const nodes = [];
+    if (approvals.length) {
+      const waiting = actionButton(approvals.length === 1 ? "1 item is waiting for your approval"
+        : approvals.length + " items are waiting for your approval", showApprovals);
+      waiting.className = "waiting";
+      nodes.push(waiting);
+    }
+    nodes.push(...section("overdue", "Overdue", 3), ...section("today", "Today", 5), ...section("later", "Coming up", 3));
+    const due = all.filter((one) => one.group === "overdue" || one.group === "today");
+    if (!due.length) nodes.push(empty("Nothing is due today."));
+    else {
+      const plan = actionButton("Plan my day with Ibrahim", () => {
+        box.value = planMessage(due.slice(0, 20).map((one) => ({ title: one.title, when: when(one.due) })));
+        fitBox();
+        box.focus();
+        statusLine.textContent = "Check the message, then send it. It goes to Gemini.";
+      });
+      plan.className = "plan";
+      nodes.push(plan);
+    }
+    agendaBox.replaceChildren(...nodes);
+    add.hidden = false;
+  } catch {
+    if (mine === drawn) agendaBox.replaceChildren(empty("Could not load your day."), actionButton("Try again", loadToday));
+  }
+}
+
+const add = document.getElementById("add");
+add.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const kind = event.submitter?.value || "tasks";
+  const text = add.elements.addtext.value.trim();
+  const time = karachiIso(add.elements.addtime.value);
+  if (!text) return;
+  if (kind === "reminders" && !time) { statusLine.textContent = "Choose a time for the reminder."; return; }
+  const buttons = add.querySelectorAll("button");
+  buttons.forEach((b) => { b.disabled = true; });
+  try {
+    const asked = await propose(kind === "tasks" ? "task.create" : "reminder.create",
+      kind === "tasks" ? { title: text, due_at: time } : { text, remind_at: time });
+    add.reset();
+    statusLine.textContent = "Check it, then approve.";
+    document.getElementById("confirm").replaceChildren(approvalCard(asked, loadToday));
+    refreshPending();
+  } catch (error) {
+    statusLine.textContent = error.answered ? "Not added: " + error.message : "No confirmation. Check Approvals.";
+  } finally {
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !welcome.hidden) loadToday(); });
+
+function paint() { themeColor.content = getComputedStyle(document.body).backgroundColor; }
 let theme = "system";
 function applyTheme(name) {
   theme = name;
@@ -502,14 +677,15 @@ function selectTab(name) {
   welcome.hidden = !talking || chatLog.children.length > 0 || Boolean(conversationId);
   composer.hidden = !talking || chat.hidden;
   categoryBox.hidden = !talking || !conversationId;
-  title.hidden = !categoryBox.hidden;
-  title.textContent = TITLES[name] || "Ibrahim";
+  title.textContent = TITLES[name] || chatTitle || "Ibrahim";
   panel.hidden = talking;
   signout.hidden = name !== "openaccount";
   if (!talking) { panel.replaceChildren(); statusLine.textContent = ""; scroller.scrollTop = 0; }
   for (const id of Object.keys(TITLES)) {
     document.getElementById(id).toggleAttribute("aria-current", id === name);
   }
+  if (!welcome.hidden) loadToday();
+  if (!talking || conversationId) keepBack();
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
