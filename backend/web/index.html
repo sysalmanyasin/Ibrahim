@@ -11,6 +11,7 @@
 <link rel="icon" href="/icons/192.png">
 <script src="/web/send.js" defer></script>
 <script src="/web/format.js" defer></script>
+<script src="/web/today.js" defer></script>
 <script src="/web/app.js" defer></script>
 </head>
 <body class="out">
@@ -45,7 +46,19 @@
 <button class="primary">Sign in</button>
 </form>
 <section id="chat" hidden>
-<div id="welcome"><img src="/web/brand/avatar.png" width="96" height="94" alt=""><h2>How can I help?</h2></div>
+<div id="welcome">
+<div id="greeting"><img src="/web/brand/avatar.png" width="56" height="55" alt=""><div><h2>Assalam-o-alaikum</h2><p id="date" class="meta"></p></div></div>
+<div id="agenda" aria-live="polite"></div>
+<form id="add" hidden>
+<h3>Add something</h3>
+<input id="addtext" dir="auto" maxlength="200" aria-label="What to remember" placeholder="What needs doing?" required>
+<label for="addtime">When <span class="meta">(needed for a reminder)</span></label>
+<input id="addtime" type="datetime-local">
+<div class="actions"><button type="submit" value="reminders">Add reminder</button><button type="submit" value="tasks" class="primary">Add task</button></div>
+<p class="meta">Reminders appear here. They do not notify your phone yet.</p>
+</form>
+<div id="confirm"></div>
+</div>
 <div id="log" aria-live="polite"></div>
 <div id="panel" hidden></div>
 <button id="signout" type="button" class="danger" hidden>Sign out this phone</button>

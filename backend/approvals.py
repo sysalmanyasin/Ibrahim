@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 import actions
 import auth
@@ -252,6 +253,23 @@ def list_approvals(
         if row["action_type"] in TARGETS:
             row["target"] = _target(owner["user_id"], row)
     return {"approvals": rows}
+
+
+class Proposal(BaseModel):
+    # Only the owner's own list changes. Anything else has no door from the app.
+    action_type: Literal["task.create", "task.complete", "reminder.create", "reminder.cancel"]
+    payload: dict
+
+
+@router.post("/propose")
+def propose_endpoint(req: Proposal, owner=Depends(auth.require_owner)):
+    """Queue a change the owner asked for. It runs only when approved."""
+    d = submit(owner, req.action_type, req.payload)
+    if d["decision"] != "ask":
+        status = 422 if d.get("reason") == "invalid_payload" else 403
+        raise HTTPException(status_code=status, detail=(
+            "Check the text and time" if status == 422 else "This action is turned off"))
+    return _load(owner, d["approval_id"])
 
 
 @router.post("/{approval_id}/approve")
