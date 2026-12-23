@@ -81,6 +81,38 @@ class BodySizeLimit:
         await self.app(scope, replay, send)
 
 
+SECURITY_HEADERS = [
+    (b"content-security-policy",
+     b"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+     b"font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; "
+     b"form-action 'none'; frame-ancestors 'none'"),
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"strict-transport-security", b"max-age=31536000"),
+]
+
+
+class SecurityHeaders:
+    """Strict headers on every response. Nothing but the app's own files may be cached."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        cache = b"no-cache" if path == "/" or path.startswith("/web/") else b"no-store"
+
+        async def add_headers(message):
+            if message["type"] == "http.response.start":
+                message["headers"] = list(message.get("headers", [])) + SECURITY_HEADERS + [
+                    (b"cache-control", cache)]
+            await send(message)
+
+        await self.app(scope, receive, add_headers)
+
+
 def install(app, origins):
     app.add_middleware(BodySizeLimit)
     if origins:
@@ -89,3 +121,4 @@ def install(app, origins):
             allow_headers=["Authorization", "Content-Type"],
             allow_credentials=False, max_age=600,
         )
+    app.add_middleware(SecurityHeaders)  # added last, so it wraps everything

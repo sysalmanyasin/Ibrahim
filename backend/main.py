@@ -3,6 +3,8 @@ import logging
 import os
 import time
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
@@ -38,6 +40,14 @@ app.include_router(auth.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
 app.include_router(reminders.router)
+
+WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+
+@app.get("/")
+def home():
+    return FileResponse(os.path.join(WEB_DIR, "index.html"))
 
 
 class ChatRequest(BaseModel):
