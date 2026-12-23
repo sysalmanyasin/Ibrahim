@@ -66,6 +66,10 @@ signin.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await supabase.json()).access_token },
       body: JSON.stringify({ device_name: "Phone web app" }),
     });
+    if (reply.status === 409) {
+      statusLine.textContent = "Five devices are already signed in. Remove one first.";
+      return;
+    }
     if (!reply.ok) throw new Error("refused");
     accessToken = (await reply.json()).access_token;
     show(true);
@@ -141,7 +145,12 @@ async function api(path, options = {}) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken } });
   let reply = await call();
   if (reply.status === 401) { await resume(); if (accessToken) reply = await call(); }
-  if (!reply.ok) throw new Error("failed");
+  if (!reply.ok) {
+    const data = await reply.json().catch(() => ({}));
+    const error = new Error(typeof data.detail === "string" ? data.detail : "failed");
+    error.answered = true; // the server replied, so we know what happened
+    throw error;
+  }
   return reply.json();
 }
 
@@ -207,9 +216,10 @@ function approvalCard(item) {
       try {
         const result = await api("/approvals/" + item.id + "/" + path, { method: "POST" });
         card.replaceChildren(element("p", item.summary + "\nResult: " + result.status));
-      } catch {
-        // Not re-enabled: the decision may have arrived. Reopen the screen to see.
-        card.append(element("p", "No confirmation. Tap Approvals again to check."));
+      } catch (error) {
+        // Not re-enabled: reopen the screen to see where it stands.
+        card.append(element("p", (error.answered ? "Not done: " + error.message : "No confirmation")
+          + ". Tap Approvals again to check."));
       }
     });
     card.append(button);
