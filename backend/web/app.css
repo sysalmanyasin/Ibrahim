@@ -24,3 +24,8 @@ header { display: flex; justify-content: space-between; align-items: center; }
 #tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 4px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
 #tabs button { flex: 1; padding: 0; background: transparent; color: var(--ink); font-weight: 400; }
 #tabs button[aria-current] { background: var(--acc); color: var(--on); font-weight: 600; }
+main { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; }
+#chat { flex: 1; display: flex; flex-direction: column; align-items: stretch; }
+#newchat { align-self: flex-start; }
+#composer { margin-top: auto; }
+#panel > button { margin-right: 8px; }
