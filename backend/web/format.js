@@ -2,48 +2,19 @@
 function when(value) {
   if (!value) return "No date";
   return new Date(value).toLocaleString("en-GB", { timeZone: "Asia/Karachi",
-    weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-// A value can never fake a new line, or hide text behind an invisible direction override.
-const oneLine = (text) => String(text)
-  .replace(/\s*[\r\n\u2028\u2029]+\s*/g, " / ")
-  .replace(/[\u202A-\u202E\u2066-\u2069]/g, (c) => "[U+" + c.charCodeAt(0).toString(16).toUpperCase() + "]");
-
-// Only these fields are times. Everything else is shown exactly as written.
-const TIMES = ["due_at", "remind_at"];
-
-function fields(values) {
-  return Object.entries(values || {})
-    .filter(([k, v]) => !k.endsWith("_id") && v !== null && v !== "")
-    .map(([k, v]) => {
-      const text = TIMES.includes(k) ? when(v) + " (Karachi)"
-        : typeof v === "object" ? JSON.stringify(v) : String(v);
-      return k.replace(/_/g, " ") + ": " + oneLine(text);
-    });
-}
-
-const HEADLINES = {
-  "task.create": (p) => "Create a task: " + p.title,
-  "reminder.create": (p) => "Create a reminder: " + p.text,
-  "task.complete": (p, t) => "Mark this task as done: " + t.title,
-  "reminder.cancel": (p, t) => "Cancel this reminder: " + t.text,
-};
-const NEEDS_TARGET = ["task.complete", "reminder.cancel"];
-
-// Never offer to approve something whose name cannot be shown.
-function canApprove(item) {
-  return !NEEDS_TARGET.includes(item.action_type) || Boolean(item.target);
-}
-
-function headline(item) {
-  if (!canApprove(item)) return "This task or reminder could not be found. Please reject it.";
-  const make = HEADLINES[item.action_type];
-  return oneLine(make ? make(item.payload, item.target) : item.summary);
-}
+const oneLine = (text) => String(text).replace(/\s*[\r\n\u2028\u2029]+\s*/g, " / ");
 
 function approvalLines(item) {
-  return [headline(item), ...fields(item.payload), ...fields(item.target),
-    item.risk + " risk. Expires " + when(item.expires_at) + " (Karachi)"];
+  const details = Object.entries(item.payload || {})
+    .filter(([, v]) => v !== null && v !== "")
+    .map(([k, v]) => {
+      let text = typeof v === "object" ? JSON.stringify(v) : String(v);
+      if (/^\d{4}-\d\d-\d\dT/.test(text)) text = when(text);
+      return k.replace(/_/g, " ") + ": " + oneLine(text); // a value can never fake a new line
+    });
+  return [oneLine(item.summary), ...details, item.risk + " risk. Expires " + when(item.expires_at)];
 }
-if (typeof module !== "undefined") module.exports = { when, approvalLines, canApprove, headline };
+if (typeof module !== "undefined") module.exports = { when, approvalLines };
