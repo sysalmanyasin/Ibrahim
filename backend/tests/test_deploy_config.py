@@ -27,7 +27,8 @@ INSIDE_HOP = "10.9.9.9"              # another private machine the request may p
 PUBLIC_CLOUDFLARE = "104.16.5.6"     # a public address inside a Cloudflare range (anyone can send from there)
 
 # Exactly these settings, and no others, may appear in the blueprint.
-SECRETS_TYPED_BY_OWNER = {"SUPABASE_URL", "SUPABASE_SECRET_KEY", "GEMINI_API_KEY"}
+SECRETS_TYPED_BY_OWNER = {"SUPABASE_URL", "SUPABASE_SECRET_KEY", "GEMINI_API_KEY",
+                          "SUPABASE_PUBLISHABLE_KEY"}
 GENERATED_BY_HOST = {"IBRAHIM_TOKEN_SECRET"}
 
 

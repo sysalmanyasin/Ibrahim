@@ -30,7 +30,11 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Public by design (row level security protects the data); used by the sign-in screen.
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
       # Made by Render, never shown in any chat or file:
       - key: IBRAHIM_TOKEN_SECRET
         generateValue: true
-      # IBRAHIM_ALLOWED_ORIGINS is deliberately not set (no browser app yet; Phase 4 sets it).
+      # IBRAHIM_ALLOWED_ORIGINS is deliberately not set (the web app is served by
+      # this same service, so no other origin is allowed).

@@ -158,6 +158,11 @@ A private, single-owner personal AI assistant that you own. One central assistan
 8. **Test:** Install it. Log in. Send a message. Turn on airplane mode: the app shows a clear "offline" message. Log in on a second browser: the devices list shows two devices; revoke one and confirm it is logged out.
 9. **Before next:** You used it from the home screen icon for 3 days without needing Codespaces.
 
+**Status, 23 Dec 2026: built, not yet proven on the phone.**
+- Done: everything in 1, plus history (search, categories), account, devices, usage, theme, privacy. Checked in a test browser with a fake database and fake AI.
+- Not done: independent review, merge, live sign-in and Gemini check, install on the A71, airplane-mode and devices test, 3 days of use.
+- Limits: chat cannot yet create tasks, reminders or approvals (Phase 5 agent loop). Replies are plain text. History covers the newest 100 chats. System font instead of the mockup font.
+
 ## Phase 5: Agent loop v1 (the key milestone)
 
 1. **Building:** Let the model *propose* actions. (5.1) Tell Gemini about one read-only tool (list my open tasks) and let it use it. (5.2) Let it propose `task.create`: it goes to `approvals.submit`, appears in your Approvals screen, and only runs after you tap Approve. (5.3) Same for `reminder.create`. (5.4) Safety limits: at most 3 tool steps per message, a time limit, every proposal and result audited, nothing runs without a registered action.
