@@ -129,6 +129,11 @@ def chat(req: ChatRequest, background: BackgroundTasks,
     return {"reply": reply, "conversation_id": conversation_id}
 
 
+@app.get("/usage")
+def usage_summary(owner=Depends(auth.require_owner)):
+    return usage.summary(owner["user_id"])
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}

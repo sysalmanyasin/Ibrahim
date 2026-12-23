@@ -249,5 +249,62 @@ document.getElementById("openlists").addEventListener("click", () => openPanel(a
   ];
 }));
 
+function applyTheme(name) {
+  if (name === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = name;
+  try { localStorage.setItem("theme", name); } catch { /* storage blocked */ }
+}
+let theme = "system";
+try { theme = localStorage.getItem("theme") || "system"; } catch { /* storage blocked */ }
+applyTheme(theme);
+
+function actionButton(label, action) {
+  const button = element("button", label);
+  button.type = "button";
+  button.addEventListener("click", action);
+  return button;
+}
+
+function deviceCard(device, current) {
+  const mine = device.id === current;
+  const card = element("div", device.device_name + (mine ? " (this phone)" : "")
+    + "\nLast used " + when(device.last_seen_at || device.registered_at) + "\n", "card");
+  if (mine) return card; // this phone is removed with "Sign out this phone"
+  let armed = false;
+  const button = actionButton("Remove", async () => {
+    if (!armed) { armed = true; button.textContent = "Tap again to remove"; return; }
+    button.disabled = true;
+    try {
+      await api("/auth/devices/" + device.id + "/revoke", { method: "POST" });
+      card.replaceChildren(element("p", "Removed."));
+    } catch {
+      card.append(element("p", "Not confirmed. Open Account again to check."));
+    }
+  });
+  card.append(button);
+  return card;
+}
+
+const PRIVACY = "Your chats are saved in your own Supabase database and sent to Google's Gemini to get replies. "
+  + "If your Gemini key is on the free tier, Google may use them to improve its products and human reviewers may read them, "
+  + "so do not type sensitive or confidential information. "
+  + "This app keeps a locked sign-in cookie and your theme choice on this phone.";
+
+document.getElementById("openaccount").addEventListener("click", () => openPanel(async () => {
+  const [me, { devices }, use] = await Promise.all([api("/auth/me"), api("/auth/devices"), api("/usage")]);
+  return [
+    element("h2", "Devices"),
+    ...devices.filter((d) => !d.revoked_at).map((d) => deviceCard(d, me.device_id)),
+    element("h2", "Usage this month"),
+    element("p", use.requests + " of " + use.limit + " requests, " + use.tokens + " tokens"),
+    element("h2", "Theme"),
+    ...["system", "light", "dark"].map((t) => actionButton(t[0].toUpperCase() + t.slice(1), () => applyTheme(t))),
+    element("h2", "Privacy"),
+    element("p", PRIVACY),
+    element("h2", "About"),
+    element("p", "Ibrahim, your private assistant. Phone web app, Phase 4."),
+  ];
+}));
+
 retry.addEventListener("click", connect);
 connect();

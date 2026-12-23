@@ -15,3 +15,5 @@ select { min-height: 44px; margin: 8px 0; font: inherit; }
 #results button { width: 100%; margin-bottom: 8px; padding: 10px 16px; text-align: left; }
 .card { margin: 8px 0; padding: 16px; border: 1px solid var(--acc); border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card button { margin-right: 8px; }
+:root[data-theme="light"] { color-scheme: light; --bg: #F2F6F5; --ink: #11272C; --acc: #12536B; --on: #FFFFFF; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0C1B1F; --ink: #E8F1F0; --acc: #8FD0D6; --on: #08252B; }
