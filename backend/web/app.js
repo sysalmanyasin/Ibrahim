@@ -28,12 +28,21 @@ let accessToken = null; // memory only, gone when the app closes
 
 function show(signedIn) {
   signin.hidden = signedIn;
-  signout.hidden = true;
-  tabs.hidden = !signedIn;
-  openAccount.hidden = !signedIn;
+  bar.hidden = !signedIn;
+  drawer.hidden = !signedIn;
   chat.hidden = !signedIn;
-  if (!signedIn) newChat();
-  statusLine.textContent = signedIn ? "" : "Please sign in.";
+  document.body.classList.toggle("out", !signedIn);
+  newChat();
+  statusLine.textContent = "";
+  if (signedIn) {
+    refreshPending();
+    if (wide.matches) loadHistory().catch(failed);
+  } else {
+    latest++; // drop a history reply that arrives after signing out
+    results.replaceChildren();
+    search.value = "";
+    showPending(0);
+  }
 }
 
 // One tab at a time: two refreshes with the same token would revoke this phone.
@@ -113,12 +122,17 @@ const box = document.getElementById("message");
 const send = document.getElementById("send");
 let conversationId = null;
 
+const scroller = document.getElementById("scroll");
+const welcome = document.getElementById("welcome");
+// Nastaliq needs tall lines, so only mostly-Urdu text gets them.
+const isUrdu = (text) => (text.match(/[\u0600-\u06FF]/g) || []).length > (text.match(/[A-Za-z]/g) || []).length;
+
 let view = 0;
 function newChat() {
   view++;
   conversationId = null;
   chatLog.replaceChildren();
-  categoryBox.hidden = true;
+  categoryBox.value = "";
   selectTab("openchat");
 }
 
@@ -127,19 +141,38 @@ function addLine(text, who) {
   line.textContent = text; // never innerHTML: replies are shown as plain text
   line.className = who;
   line.dir = "auto"; // Urdu reads right to left
+  if (isUrdu(text)) line.lang = "ur";
+  welcome.hidden = true;
   chatLog.append(line);
-  line.scrollIntoView({ block: "nearest" });
   return line;
 }
+
+const toEnd = () => { scroller.scrollTop = scroller.scrollHeight; };
+
+let sending = false;
+function fitBox() {
+  box.style.height = "auto";
+  box.style.height = Math.min(box.scrollHeight, 160) + "px";
+  box.lang = isUrdu(box.value) ? "ur" : "";
+  send.disabled = sending || !box.value.trim();
+}
+box.addEventListener("input", fitBox);
+box.addEventListener("keydown", (event) => { // with a real keyboard, Enter sends
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || !matchMedia("(pointer: fine)").matches) return;
+  event.preventDefault();
+  composer.requestSubmit();
+});
 
 composer.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = box.value.trim();
-  if (!text || send.disabled) return;
-  send.disabled = true;
+  if (!text || sending) return;
+  sending = true;
   const asked = view;
   const mine = addLine(text, "me");
   box.value = "";
+  fitBox();
+  toEnd();
   statusLine.textContent = "Ibrahim is thinking…";
   const post = (body) => fetch("/chat", {
     method: "POST",
@@ -148,16 +181,22 @@ composer.addEventListener("submit", async (event) => {
   });
   const again = () => renew().catch(() => false);
   const result = await sendMessage(post, again, text, conversationId);
-  send.disabled = false;
+  sending = false;
+  fitBox();
   if (asked !== view) { statusLine.textContent = ""; return; } // another chat is open now
   statusLine.textContent = result.error || "";
   if (result.error) {
     box.value = text; // keep what was typed
+    fitBox();
     mine.remove(); // so a retry does not show it twice
+    welcome.hidden = chatLog.children.length > 0;
     if (result.signedOut) show(false);
   } else {
     conversationId = result.conversationId;
-    addLine(result.reply, "them");
+    const answer = addLine(result.reply, "them"); // a long answer is read from its first line
+    answer.scrollIntoView({ block: answer.offsetHeight > scroller.clientHeight ? "start" : "nearest" });
+    refreshPending();
+    if (wide.matches) loadHistory().catch(failed);
   }
 });
 
@@ -186,15 +225,24 @@ async function api(path, options = {}) {
   return reply.json();
 }
 
-const failed = () => { statusLine.textContent = "Could not load history. Try again."; };
+const note = (text, className = "note") => element("li", text, className);
+const failed = () => { results.replaceChildren(note("Could not load your chats. Try again.")); };
 
 async function openChat(item) {
   const rows = await api("/conversations/" + item.id);
   newChat();
   conversationId = item.id;
   categoryBox.value = item.category || "";
-  categoryBox.hidden = false;
+  selectTab("openchat");
   rows.forEach((m) => addLine(m.content, m.role === "user" ? "me" : "them"));
+  toEnd();
+  openDrawer(false);
+}
+
+const day = (value) => new Date(value).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+function age(value) {
+  const days = Math.round((Date.parse(day(Date.now())) - Date.parse(day(value))) / 86400000);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days <= 7 ? "Previous 7 days" : "Older";
 }
 
 let latest = 0; // ignore a slow, older search that answers late
@@ -204,23 +252,52 @@ async function loadHistory() {
   if (filter.value) query.set("category", filter.value);
   const items = await api("/conversations?" + query);
   if (mine !== latest) return;
-  results.replaceChildren(...items.map((item) => {
+  let group = "";
+  const rows = [];
+  for (const item of items) {
+    if (age(item.updated_at) !== group) {
+      group = age(item.updated_at);
+      rows.push(note(group, "when"));
+    }
     const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = (item.title || "Untitled chat") + " · " + (item.category || "Unsorted")
-      + " · " + new Date(item.updated_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" });
-    button.addEventListener("click", () => openChat(item).catch(failed));
+    const button = actionButton(item.title || "Untitled chat",
+      () => openChat(item).catch(() => { statusLine.textContent = "Could not open that chat."; openDrawer(false); }));
+    button.dir = "auto";
+    button.toggleAttribute("aria-current", item.id === conversationId);
     row.append(button);
-    return row;
-  }));
-  statusLine.textContent = items.length ? "" : "No conversations found.";
+    rows.push(row);
+  }
+  results.replaceChildren(...(rows.length ? rows : [note("No chats found.")]));
 }
 
-document.getElementById("openhistory").addEventListener("click", () => {
-  selectTab("openhistory");
+const drawer = document.getElementById("drawer");
+const shade = document.getElementById("shade");
+const menu = document.getElementById("openhistory");
+const main = document.querySelector("main");
+const wide = matchMedia("(min-width: 900px)");
+
+function openDrawer(open) {
+  const over = open && !wide.matches;
+  const was = drawer.classList.contains("open");
+  drawer.classList.toggle("open", over);
+  shade.hidden = !over;
+  main.inert = over; // the chat behind cannot be tapped or tabbed to
+  menu.setAttribute("aria-expanded", String(over));
+  if (was && !over) menu.focus();
+}
+menu.addEventListener("click", () => {
+  openDrawer(true);
+  document.getElementById("openchat").focus();
   loadHistory().catch(failed);
 });
+shade.addEventListener("click", () => openDrawer(false));
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") openDrawer(false); });
+wide.addEventListener("change", () => {
+  openDrawer(false);
+  if (wide.matches && !chat.hidden) loadHistory().catch(failed);
+});
+document.getElementById("openchat").addEventListener("click", () => { newChat(); openDrawer(false); });
+
 let typing;
 search.addEventListener("input", () => {
   clearTimeout(typing);
@@ -242,67 +319,121 @@ function element(tag, text, className = "") {
   return node;
 }
 
+const pending = document.getElementById("pending");
+function showPending(count) {
+  pending.textContent = count;
+  pending.hidden = document.getElementById("dot").hidden = !count;
+  menu.setAttribute("aria-label", count ? "Menu, " + count + " waiting for approval" : "Menu");
+}
+function refreshPending() {
+  api("/approvals").then(({ approvals }) => showPending(approvals.length)).catch(() => {});
+}
+
+const isoTime = /\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)/g;
+
 function approvalCard(item) {
-  const card = element("div", approvalLines(item).join("\n") + "\n", "card");
+  const [summary, ...rest] = approvalLines(item);
+  const expiry = rest.pop();
+  const details = document.createElement("dl");
+  for (const line of rest) {
+    const cut = line.indexOf(": ");
+    const row = document.createElement("div");
+    const value = element("dd", line.slice(cut + 2));
+    value.dir = "auto";
+    row.append(element("dt", line.slice(0, cut)), value);
+    details.append(row);
+  }
+  const card = element("div", "", "card");
+  const heading = element("h3", summary.replace(isoTime, when));
+  heading.dir = "auto";
+  const actions = element("div", "", "actions");
+  card.append(heading, details, element("p", expiry, "meta"), actions);
   for (const [word, path] of [["Reject", "reject"], ["Approve", "approve"]]) {
-    const button = element("button", word);
-    button.type = "button";
-    button.addEventListener("click", async () => {
+    const button = actionButton(word, async () => {
       card.querySelectorAll("button").forEach((b) => { b.disabled = true; }); // no double taps
       try {
         const result = await api("/approvals/" + item.id + "/" + path, { method: "POST" });
-        card.replaceChildren(element("p", item.summary + "\nResult: " + result.status));
+        card.replaceChildren(heading, element("p", "Result: " + result.status, "meta"));
+        refreshPending();
       } catch (error) {
         // Not re-enabled: reopen the screen to see where it stands.
         card.append(element("p", (error.answered ? "Not done: " + error.message : "No confirmation")
-          + ". Tap Approvals again to check."));
+          + ". Open Approvals again to check."));
       }
     });
-    card.append(button);
+    if (path === "approve") button.className = "primary";
+    actions.append(button);
   }
   return card;
 }
 
+const empty = (text) => element("p", text, "empty");
+function entry(title, meta, extra = "") {
+  const node = element("div", "", "item");
+  const name = element("p", title);
+  name.dir = "auto";
+  node.append(name, element("p", meta, "meta"));
+  if (extra) { const more = element("p", extra, "meta"); more.dir = "auto"; node.append(more); }
+  return node;
+}
+
 let asked = 0;
-async function openPanel(load) {
+async function openPanel(name, load) {
   const mine = ++asked;
-  panel.hidden = false;
-  historyPanel.hidden = true;
-  panel.replaceChildren(element("p", "Loading…"));
+  selectTab(name);
+  openDrawer(false);
+  panel.replaceChildren(empty("Loading…"));
   try {
     const nodes = await load();
     if (mine === asked) panel.replaceChildren(...nodes);
   } catch {
-    if (mine === asked) panel.replaceChildren(element("p", "Could not load. Try again."));
+    if (mine === asked) panel.replaceChildren(empty("Could not load. Try again."));
   }
 }
 
-document.getElementById("openapprovals").addEventListener("click", () => openPanel(async () => {
+document.getElementById("openapprovals").addEventListener("click", () => openPanel("openapprovals", async () => {
   const { approvals } = await api("/approvals");
+  showPending(approvals.length);
   return approvals.length ? approvals.map(approvalCard)
-    : [element("p", "Nothing is waiting for your approval.")];
+    : [empty("Nothing is waiting for your approval.")];
 }));
 
-document.getElementById("openlists").addEventListener("click", () => openPanel(async () => {
+document.getElementById("openlists").addEventListener("click", () => openPanel("openlists", async () => {
   const [{ tasks }, { reminders }] = await Promise.all([api("/tasks"), api("/reminders")]);
   return [
     element("h2", "Tasks"),
-    ...(tasks.length ? tasks.map((t) => element("p",
-      t.title + "\n" + when(t.due_at) + (t.notes ? "\n" + t.notes : ""), "card")) : [element("p", "No open tasks.")]),
+    ...(tasks.length ? tasks.map((t) => entry(t.title, when(t.due_at), t.notes || "")) : [empty("No open tasks.")]),
     element("h2", "Reminders"),
-    ...(reminders.length ? reminders.map((r) => element("p",
-      r.text + "\n" + when(r.remind_at), "card")) : [element("p", "No reminders.")]),
+    ...(reminders.length ? reminders.map((r) => entry(r.text, when(r.remind_at))) : [empty("No reminders.")]),
   ];
 }));
 
+const themeColor = document.querySelector('meta[name="theme-color"]');
+const paint = () => { themeColor.content = getComputedStyle(document.body).backgroundColor; };
+let theme = "system";
 function applyTheme(name) {
+  theme = name;
   if (name === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = name;
   try { localStorage.setItem("theme", name); } catch { /* storage blocked */ }
+  paint();
 }
-let theme = "system";
 try { theme = localStorage.getItem("theme") || "system"; } catch { /* storage blocked */ }
 applyTheme(theme);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+
+function themeChoices() {
+  const group = element("div", "", "choices");
+  for (const name of ["system", "light", "dark"]) {
+    const button = actionButton(name[0].toUpperCase() + name.slice(1), () => {
+      applyTheme(name);
+      for (const other of group.children) other.setAttribute("aria-pressed", String(other === button));
+    });
+    button.setAttribute("aria-pressed", String(theme === name));
+    group.append(button);
+  }
+  return group;
+}
 
 function actionButton(label, action) {
   const button = element("button", label);
@@ -313,8 +444,11 @@ function actionButton(label, action) {
 
 function deviceCard(device, current) {
   const mine = device.id === current;
-  const card = element("div", device.device_name + (mine ? " (this phone)" : "")
-    + "\nLast used " + when(device.last_seen_at || device.registered_at) + "\n", "card");
+  const card = element("div", "", "item device");
+  const text = element("div", "");
+  text.append(element("p", device.device_name + (mine ? " (this phone)" : "")),
+    element("p", "Last used " + when(device.last_seen_at || device.registered_at), "meta"));
+  card.append(text);
   if (mine) return card; // this phone is removed with "Sign out this phone"
   let armed = false;
   const button = actionButton("Remove", async () => {
@@ -322,11 +456,12 @@ function deviceCard(device, current) {
     button.disabled = true;
     try {
       await api("/auth/devices/" + device.id + "/revoke", { method: "POST" });
-      card.replaceChildren(element("p", "Removed."));
+      card.replaceChildren(element("p", "Removed.", "meta"));
     } catch {
-      card.append(element("p", "Not confirmed. Open Account again to check."));
+      text.append(element("p", "Not confirmed. Open Settings again to check.", "meta"));
     }
   });
+  button.className = "danger";
   card.append(button);
   return card;
 }
@@ -336,38 +471,45 @@ const PRIVACY = "Your chats are saved in your own Supabase database and sent to 
   + "so do not type sensitive or confidential information. "
   + "This app keeps a locked sign-in cookie and your theme choice on this phone.";
 
-document.getElementById("openaccount").addEventListener("click", () => openPanel(async () => {
+document.getElementById("openaccount").addEventListener("click", () => openPanel("openaccount", async () => {
   const [me, { devices }, use] = await Promise.all([api("/auth/me"), api("/auth/devices"), api("/usage")]);
+  const meter = document.createElement("progress");
+  meter.max = use.limit;
+  meter.value = use.requests;
+  meter.setAttribute("aria-label", "Requests used this month");
   return [
     element("h2", "Devices"),
     ...devices.filter((d) => !d.revoked_at).map((d) => deviceCard(d, me.device_id)),
     element("h2", "Usage this month"),
-    element("p", use.requests + " of " + use.limit + " requests, " + use.tokens + " tokens"),
+    meter,
+    element("p", use.requests + " of " + use.limit + " requests, " + use.tokens + " tokens", "meta"),
     element("h2", "Theme"),
-    ...["system", "light", "dark"].map((t) => actionButton(t[0].toUpperCase() + t.slice(1), () => applyTheme(t))),
+    themeChoices(),
     element("h2", "Privacy"),
-    element("p", PRIVACY),
+    element("p", PRIVACY, "meta"),
     element("h2", "About"),
-    element("p", "Ibrahim, your private assistant. Phone web app, Phase 4."),
+    element("p", "Ibrahim, your private assistant.", "meta"),
   ];
 }));
 
-const tabs = document.getElementById("tabs");
-const openAccount = document.getElementById("openaccount");
+const bar = document.getElementById("bar");
+const title = document.getElementById("title");
+const TITLES = { openapprovals: "Approvals", openlists: "Tasks and reminders", openaccount: "Settings" };
 
 function selectTab(name) {
   const talking = name === "openchat";
-  for (const node of [chatLog, composer, document.getElementById("newchat")]) node.hidden = !talking;
+  chatLog.hidden = !talking;
+  welcome.hidden = !talking || chatLog.children.length > 0 || Boolean(conversationId);
+  composer.hidden = !talking || chat.hidden;
   categoryBox.hidden = !talking || !conversationId;
-  historyPanel.hidden = name !== "openhistory";
-  panel.hidden = talking || name === "openhistory";
+  title.hidden = !categoryBox.hidden;
+  title.textContent = TITLES[name] || "Ibrahim";
+  panel.hidden = talking;
   signout.hidden = name !== "openaccount";
-  if (!panel.hidden) panel.replaceChildren();
-  for (const button of tabs.children) button.toggleAttribute("aria-current", button.id === name);
-}
-// Capture phase: the tab switches first, then that screen loads its content.
-for (const id of ["openchat", "openhistory", "openapprovals", "openlists", "openaccount"]) {
-  document.getElementById(id).addEventListener("click", () => selectTab(id), true);
+  if (!talking) { panel.replaceChildren(); statusLine.textContent = ""; scroller.scrollTop = 0; }
+  for (const id of Object.keys(TITLES)) {
+    document.getElementById(id).toggleAttribute("aria-current", id === name);
+  }
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
