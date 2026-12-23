@@ -63,8 +63,12 @@ async function resume() {
   }
 }
 
+let signingIn = false; // a double tap would register this phone twice
 signin.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (signingIn) return;
+  signingIn = true;
+  signin.querySelector("button").disabled = true;
   statusLine.textContent = "Signing in…";
   try {
     const setup = await fetch("/auth/web/config");
@@ -90,6 +94,9 @@ signin.addEventListener("submit", async (event) => {
     show(true);
   } catch {
     statusLine.textContent = "Sign-in did not work. Check your email and password.";
+  } finally {
+    signingIn = false;
+    signin.querySelector("button").disabled = false;
   }
 });
 
