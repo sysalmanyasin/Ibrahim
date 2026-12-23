@@ -6,6 +6,7 @@
 <title>Ibrahim</title>
 <link rel="stylesheet" href="/web/app.css">
 <script src="/web/send.js" defer></script>
+<script src="/web/format.js" defer></script>
 <script src="/web/app.js" defer></script>
 </head>
 <body>
@@ -20,6 +21,9 @@
 </form>
 <section id="chat" hidden>
 <button id="openhistory" type="button">History</button>
+<button id="openapprovals" type="button">Approvals</button>
+<button id="openlists" type="button">Lists</button>
+<div id="panel" hidden></div>
 <div id="history" hidden>
 <input id="search" type="search" aria-label="Search conversations" placeholder="Search your conversations">
 <select id="filter" aria-label="Category"><option value="">All categories</option><option>Work</option><option>Family</option><option>Personal</option><option>Learning</option><option>Other</option></select>

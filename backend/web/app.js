@@ -90,6 +90,8 @@ function newChat() {
   chatLog.replaceChildren();
   categoryBox.hidden = true;
   historyPanel.hidden = true;
+  panel.hidden = true;
+  panel.replaceChildren();
 }
 
 function addLine(text, who) {
@@ -185,6 +187,67 @@ categoryBox.addEventListener("change", () => {
     { method: "POST", body: JSON.stringify({ category: categoryBox.value }) })
     .catch(() => { statusLine.textContent = "Could not change the category."; });
 });
+
+const panel = document.getElementById("panel");
+
+function element(tag, text, className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+
+function approvalCard(item) {
+  const card = element("div", approvalLines(item).join("\n") + "\n", "card");
+  for (const [word, path] of [["Reject", "reject"], ["Approve", "approve"]]) {
+    const button = element("button", word);
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      card.querySelectorAll("button").forEach((b) => { b.disabled = true; }); // no double taps
+      try {
+        const result = await api("/approvals/" + item.id + "/" + path, { method: "POST" });
+        card.replaceChildren(element("p", item.summary + "\nResult: " + result.status));
+      } catch {
+        // Not re-enabled: the decision may have arrived. Reopen the screen to see.
+        card.append(element("p", "No confirmation. Tap Approvals again to check."));
+      }
+    });
+    card.append(button);
+  }
+  return card;
+}
+
+let asked = 0;
+async function openPanel(load) {
+  const mine = ++asked;
+  panel.hidden = false;
+  historyPanel.hidden = true;
+  panel.replaceChildren(element("p", "Loading…"));
+  try {
+    const nodes = await load();
+    if (mine === asked) panel.replaceChildren(...nodes);
+  } catch {
+    if (mine === asked) panel.replaceChildren(element("p", "Could not load. Try again."));
+  }
+}
+
+document.getElementById("openapprovals").addEventListener("click", () => openPanel(async () => {
+  const { approvals } = await api("/approvals");
+  return approvals.length ? approvals.map(approvalCard)
+    : [element("p", "Nothing is waiting for your approval.")];
+}));
+
+document.getElementById("openlists").addEventListener("click", () => openPanel(async () => {
+  const [{ tasks }, { reminders }] = await Promise.all([api("/tasks"), api("/reminders")]);
+  return [
+    element("h2", "Tasks"),
+    ...(tasks.length ? tasks.map((t) => element("p",
+      t.title + "\n" + when(t.due_at) + (t.notes ? "\n" + t.notes : ""), "card")) : [element("p", "No open tasks.")]),
+    element("h2", "Reminders"),
+    ...(reminders.length ? reminders.map((r) => element("p",
+      r.text + "\n" + when(r.remind_at), "card")) : [element("p", "No reminders.")]),
+  ];
+}));
 
 retry.addEventListener("click", connect);
 connect();

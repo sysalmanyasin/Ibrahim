@@ -13,3 +13,5 @@ textarea { display: block; box-sizing: border-box; width: 100%; margin-bottom: 8
 select { min-height: 44px; margin: 8px 0; font: inherit; }
 #results { list-style: none; padding: 0; }
 #results button { width: 100%; margin-bottom: 8px; padding: 10px 16px; text-align: left; }
+.card { margin: 8px 0; padding: 16px; border: 1px solid var(--acc); border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card button { margin-right: 8px; }
