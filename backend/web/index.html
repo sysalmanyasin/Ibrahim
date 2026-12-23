@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ibrahim</title>
 <link rel="stylesheet" href="/web/app.css">
+<link rel="manifest" href="/web/manifest.json">
+<link rel="icon" href="/icons/192.png">
 <script src="/web/send.js" defer></script>
 <script src="/web/format.js" defer></script>
 <script src="/web/app.js" defer></script>
 </head>
 <body>
 <main>
-<h1>Ibrahim</h1>
+<header><h1>Ibrahim</h1><button id="openaccount" type="button" aria-label="Account and settings" hidden>&#9776;</button></header>
 <p id="status" role="status">Connecting…</p>
 <button id="retry" type="button" hidden>Try again</button>
 <form id="signin" hidden>
@@ -20,10 +22,6 @@
 <button>Sign in</button>
 </form>
 <section id="chat" hidden>
-<button id="openhistory" type="button">History</button>
-<button id="openapprovals" type="button">Approvals</button>
-<button id="openlists" type="button">Lists</button>
-<button id="openaccount" type="button">Account</button>
 <div id="panel" hidden></div>
 <div id="history" hidden>
 <input id="search" type="search" aria-label="Search conversations" placeholder="Search your conversations">
@@ -31,14 +29,20 @@
 <ul id="results"></ul>
 </div>
 <select id="category" aria-label="Category of this chat" hidden><option value="" disabled>Choose category</option><option>Work</option><option>Family</option><option>Personal</option><option>Learning</option><option>Other</option></select>
+<button id="newchat" type="button">New chat</button>
 <div id="log" aria-live="polite"></div>
 <form id="composer">
 <textarea id="message" rows="2" aria-label="Message Ibrahim" placeholder="Message Ibrahim" required></textarea>
 <button id="send">Send</button>
 </form>
-<button id="newchat" type="button">New chat</button>
 </section>
 <button id="signout" type="button" hidden>Sign out this phone</button>
 </main>
+<nav id="tabs" hidden>
+<button id="openchat" type="button">Chat</button>
+<button id="openhistory" type="button">History</button>
+<button id="openapprovals" type="button">Approvals</button>
+<button id="openlists" type="button">Lists</button>
+</nav>
 </body>
 </html>

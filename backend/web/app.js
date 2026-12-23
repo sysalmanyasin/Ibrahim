@@ -28,7 +28,9 @@ let accessToken = null; // memory only, gone when the app closes
 
 function show(signedIn) {
   signin.hidden = signedIn;
-  signout.hidden = !signedIn;
+  signout.hidden = true;
+  tabs.hidden = !signedIn;
+  openAccount.hidden = !signedIn;
   chat.hidden = !signedIn;
   if (!signedIn) newChat();
   statusLine.textContent = signedIn ? "" : "Please sign in.";
@@ -89,9 +91,7 @@ function newChat() {
   conversationId = null;
   chatLog.replaceChildren();
   categoryBox.hidden = true;
-  historyPanel.hidden = true;
-  panel.hidden = true;
-  panel.replaceChildren();
+  selectTab("openchat");
 }
 
 function addLine(text, who) {
@@ -177,8 +177,8 @@ async function loadHistory() {
 }
 
 document.getElementById("openhistory").addEventListener("click", () => {
-  historyPanel.hidden = !historyPanel.hidden;
-  if (!historyPanel.hidden) loadHistory().catch(failed);
+  selectTab("openhistory");
+  loadHistory().catch(failed);
 });
 search.addEventListener("input", () => loadHistory().catch(failed));
 filter.addEventListener("change", () => loadHistory().catch(failed));
@@ -305,6 +305,25 @@ document.getElementById("openaccount").addEventListener("click", () => openPanel
     element("p", "Ibrahim, your private assistant. Phone web app, Phase 4."),
   ];
 }));
+
+const tabs = document.getElementById("tabs");
+const openAccount = document.getElementById("openaccount");
+
+function selectTab(name) {
+  const talking = name === "openchat";
+  for (const node of [chatLog, composer, document.getElementById("newchat")]) node.hidden = !talking;
+  categoryBox.hidden = !talking || !conversationId;
+  historyPanel.hidden = name !== "openhistory";
+  panel.hidden = talking || name === "openhistory";
+  signout.hidden = name !== "openaccount";
+  if (!panel.hidden) panel.replaceChildren();
+  for (const button of tabs.children) button.toggleAttribute("aria-current", button.id === name);
+}
+// Capture phase: the tab switches first, then that screen loads its content.
+for (const id of ["openchat", "openhistory", "openapprovals", "openlists", "openaccount"]) {
+  document.getElementById(id).addEventListener("click", () => selectTab(id), true);
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 retry.addEventListener("click", connect);
 connect();

@@ -3,8 +3,9 @@ import logging
 import os
 import time
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from typing import Literal
 from pydantic import BaseModel, Field
 from ai.provider import generate_reply, ProviderError
 from ibrahim_prompt import SYSTEM_INSTRUCTION
@@ -14,6 +15,7 @@ import approvals
 import conversations
 import db
 import history as chat_history
+import icons
 import httpguard
 import policy
 import reminders
@@ -127,6 +129,17 @@ def chat(req: ChatRequest, background: BackgroundTasks,
         d["requests"] if d else "?", usage.LIMIT,
     )
     return {"reply": reply, "conversation_id": conversation_id}
+
+
+@app.get("/sw.js")
+def service_worker():
+    # Served from the root so its scope covers the whole app.
+    return FileResponse(os.path.join(WEB_DIR, "sw.js"), media_type="text/javascript")
+
+
+@app.get("/icons/{size}.png")
+def icon(size: Literal["192", "512"]):
+    return Response(icons.png(int(size)), media_type="image/png")
 
 
 @app.get("/usage")
