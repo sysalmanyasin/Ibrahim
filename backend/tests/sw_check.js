@@ -1,6 +1,7 @@
 const assert = require("node:assert");
 const handlers = {};
 global.self = { addEventListener: (n, f) => { handlers[n] = f; }, location: { origin: "https://x.test" } };
+global.caches = { open: () => new Promise(() => {}) };  // never settles: only routing is tested
 require("../web/sw.js");
 const handled = (path, method = "GET", origin = "https://x.test") => {
   let yes = false;
