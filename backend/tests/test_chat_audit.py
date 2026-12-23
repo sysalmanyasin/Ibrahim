@@ -58,10 +58,10 @@ def test_provider_error_is_audited(client, owner_token, fake_db, monkeypatch):
     import main
     from ai.provider import ProviderError
 
-    def boom(history, system):
+    def boom(*args):
         raise ProviderError("down")
 
-    monkeypatch.setattr(main, "generate_reply", boom)
+    monkeypatch.setattr("agent.start_chat", boom)
     token, _, _ = owner_token
     assert _chat(client, token).status_code == 502
     assert [r["detail"] for r in fake_db.audits_of("chat_error")] == [

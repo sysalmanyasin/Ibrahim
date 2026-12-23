@@ -8,7 +8,11 @@ async function sendMessage(post, renew, message, conversationId) {
     // 401 means it was refused before anything ran, so sending again is safe.
     if (response.status === 401 && await renew()) response = await post(body);
     const data = await response.json().catch(() => ({}));
-    if (response.ok) return { reply: data.reply, conversationId: data.conversation_id };
+    if (response.ok) {
+      const done = { reply: data.reply, conversationId: data.conversation_id };
+      if (data.approvals?.length) done.approvals = data.approvals;
+      return done;
+    }
     const detail = typeof data.detail === "string" ? data.detail : "Something went wrong";
     return { error: detail, signedOut: response.status === 401 };
   } catch {

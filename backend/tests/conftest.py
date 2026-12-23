@@ -162,6 +162,9 @@ class FakeDB:
             "detail": detail or {},
         })
 
+    def tables_rows(self, name):
+        return self._table(name)
+
     def audits_of(self, event_type):
         return [r for r in self.audit_rows if r["event_type"] == event_type]
 
@@ -191,14 +194,19 @@ def fake_db(monkeypatch):
 
 @pytest.fixture
 def client(fake_db, monkeypatch):
+    import agent
     import main
     calls = []
 
-    def fake_reply(history, system):
-        calls.append([dict(m) for m in history])
-        return "hello owner", 7
+    class Chat:
+        def send(self, results, timeout):
+            return agent.Turn("hello owner", [], 7)
 
-    monkeypatch.setattr(main, "generate_reply", fake_reply)
+    def fake_start(history, system, tools):
+        calls.append([dict(m) for m in history])
+        return Chat()
+
+    monkeypatch.setattr(agent, "start_chat", fake_start)
     test_client = TestClient(main.app)
     test_client.provider_calls = calls  # what the model was sent, per request
     return test_client

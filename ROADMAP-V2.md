@@ -166,6 +166,8 @@ A private, single-owner personal AI assistant that you own. One central assistan
 
 ## Phase 5: Agent loop v1 (the key milestone)
 
+**Status 23 Dec 2026:** built on branch `phase5-agent-loop`, not merged. Owner chose to build alongside the Phase 4 three days of use; merge after they are done. Tested with a fake model only: the first real Gemini tool call happens after deploy. Proposal replies are written by code; other model text cannot be checked by code, so the approval card is the only proof that something will be saved. Code-written replies are English only.
+
 1. **Building:** Let the model *propose* actions. (5.1) Tell Gemini about one read-only tool (list my open tasks) and let it use it. (5.2) Let it propose `task.create`: it goes to `approvals.submit`, appears in your Approvals screen, and only runs after you tap Approve. (5.3) Same for `reminder.create`. (5.4) Safety limits: at most 3 tool steps per message, a time limit, every proposal and result audited, nothing runs without a registered action.
 2. **Why:** This connects the approval engine you built to the chat. Today it has never handled a real action (0 rows in the live `approvals` table).
 3. **Final result:** You say "remind me to call the supplier tomorrow at 10". A card appears in Approvals. You tap Approve. The reminder exists.

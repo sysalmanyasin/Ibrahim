@@ -235,6 +235,7 @@ composer.addEventListener("submit", async (event) => {
     const answer = addLine(result.reply, "them"); // a long answer is read from its first line
     answer.scrollIntoView({ block: answer.offsetHeight > scroller.clientHeight ? "start" : "nearest" });
     refreshPending();
+    if (result.approvals) await showProposals(result.approvals, asked);
     if (wide.matches) loadHistory().catch(failed);
   }
 });
@@ -397,11 +398,12 @@ function approvalCard(item, done = () => {}) {
     details.append(row);
   }
   const card = element("div", "", "card");
-  const heading = element("h3", summary.replace(isoTime, when));
+  const heading = element("h3", summary);
   heading.dir = "auto";
   const actions = element("div", "", "actions");
   card.append(heading, details, element("p", expiry, "meta"), actions);
-  for (const [word, path] of [["Reject", "reject"], ["Approve", "approve"]]) {
+  const choices = [["Reject", "reject"], ["Approve", "approve"]];
+  for (const [word, path] of choices.slice(0, canApprove(item) ? 2 : 1)) {
     const button = actionButton(word, async () => {
       card.querySelectorAll("button").forEach((b) => { b.disabled = true; }); // no double taps
       try {
@@ -419,6 +421,21 @@ function approvalCard(item, done = () => {}) {
     actions.append(button);
   }
   return card;
+}
+
+// Cards under the reply for what was just proposed. Only a tap here can approve.
+async function showProposals(ids, shownIn) {
+  try {
+    const { approvals } = await api("/approvals");
+    if (shownIn !== view) return;
+    for (const item of approvals.filter((a) => ids.includes(a.id))) {
+      const card = approvalCard(item);
+      chatLog.append(card);
+      card.scrollIntoView({ block: "nearest" });
+    }
+  } catch {
+    statusLine.textContent = "Could not load the card. Open Approvals.";
+  }
 }
 
 const empty = (text) => element("p", text, "empty");
@@ -642,8 +659,9 @@ function deviceCard(device, current) {
 }
 
 const PRIVACY = "Your chats are saved in your own Supabase database and sent to Google's Gemini to get replies. "
-  + "If your Gemini key is on the free tier, Google may use them to improve its products and human reviewers may read them, "
-  + "so do not type sensitive or confidential information. "
+  + "Ibrahim uses a paid Gemini key, so Google says it uses them not to improve its products. "
+  + "Google keeps them for 55 days to detect misuse, and its staff may read anything flagged. "
+  + "Do not type passwords or patient details. "
   + "This app keeps a locked sign-in cookie and your theme choice on this phone.";
 
 document.getElementById("openaccount").addEventListener("click", () => openPanel("openaccount", async () => {

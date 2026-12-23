@@ -90,12 +90,12 @@ def test_provider_error_saves_nothing(client, owner_token, fake_db, monkeypatch)
     import main
     from ai.provider import ProviderError
 
-    def boom(history, system):
+    def boom(*args):
         raise ProviderError("down")
 
     token, user_id, _ = owner_token
     conv_id = fake_db.add_conversation(user_id)
-    monkeypatch.setattr(main, "generate_reply", boom)
+    monkeypatch.setattr("agent.start_chat", boom)
     assert _chat(client, token, "hi", conv_id).status_code == 502
     assert _chat(client, token, "hi").status_code == 502  # new conversation too
     assert fake_db.messages == []

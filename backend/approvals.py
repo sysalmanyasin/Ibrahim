@@ -52,6 +52,22 @@ def _run(spec, user_id, payload):
     return spec.handler(user_id, spec.schema.model_validate(payload))
 
 
+# Actions that point at an existing row: (table, payload key, columns the card shows).
+TARGETS = {
+    "task.complete": ("tasks", "task_id", "title,due_at"),
+    "reminder.cancel": ("reminders", "reminder_id", "text,remind_at"),
+}
+
+
+def _target(user_id, row):
+    """The owner's task or reminder behind an ID, or None if it cannot be found."""
+    table, key, columns = TARGETS[row["action_type"]]
+    found = db.select(table, {
+        "id": f"eq.{row['payload'].get(key)}", "user_id": f"eq.{user_id}", "select": columns,
+    })
+    return found[0] if found else None
+
+
 def submit(owner, action_type, payload):
     """Called by code (later: the agent loop) when something proposes an action.
 
@@ -187,6 +203,8 @@ def approve(owner, approval_id):
         _transition(row["id"], owner["user_id"], "executing",
                     {"status": "failed", "result": {"error": d.reason}})
         _audit(owner, "action_denied", {**base, "reason": d.reason})
+        if row["action_type"] == "reminder.create" and d.reason == "invalid_payload":
+            raise HTTPException(status_code=403, detail="That time has already passed. Please ask again")
         raise HTTPException(status_code=403, detail=f"No longer allowed: {d.reason}")
 
     try:
@@ -231,6 +249,9 @@ def list_approvals(
                   "created_at,expires_at,decided_at,executed_at",
         "order": "created_at.desc", "limit": "50",
     })
+    for row in rows:
+        if row["action_type"] in TARGETS:
+            row["target"] = _target(owner["user_id"], row)
     return {"approvals": rows}
 
 
