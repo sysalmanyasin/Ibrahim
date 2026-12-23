@@ -157,3 +157,22 @@ def test_gemini_adapter_keeps_the_model_turn_and_answers_each_call(monkeypatch):
     assert contents[1] is not None and contents[1].parts[0].thought_signature == b"sig"
     assert contents[2].parts[0].function_response.id == "c1"
     assert config.http_options.timeout == 20000
+
+
+def test_an_earlier_refusal_is_still_mentioned(say):
+    r, _ = say("two things", ("", [("propose_reminder", {"text": "no time"})]),
+               ("", [("propose_task", {"title": "x"})]))
+    assert "could not be prepared" in r.json()["reply"]
+
+
+def test_no_tool_but_the_read_can_ever_run_without_a_tap(say, fake_db, monkeypatch):
+    for tool, action in agent.ACTIONS.items():
+        if tool != "list_open_tasks":
+            assert agent.actions.get(action).risk != agent.LOW, tool
+    # A later mistake: a chat tool wired to an action that runs at once.
+    ran = []
+    monkeypatch.setitem(agent.actions._REGISTRY, "test.write", agent.ActionSpec(
+        "test.write", agent.LOW, agent.ActionInput, lambda u, p: ran.append(1) or {}, lambda p: "w"))
+    monkeypatch.setitem(agent.ACTIONS, "propose_task", "test.write")
+    say("x", ("", [("propose_task", {})]), ("ok", []))
+    assert not ran and fake_db.audits_of("action_denied")

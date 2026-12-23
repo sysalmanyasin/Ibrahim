@@ -145,6 +145,11 @@ def run(owner, history):
                 approvals._audit(owner, "action_denied",
                                  {"action": str(call.name)[:80], "reason": "not_a_tool"})
                 answer = {"decision": "deny", "reason": "not_a_tool"}
+            elif action != "task.list" and actions.get(action).risk == LOW:
+                # LOW runs without a tap, so from chat only the read may be LOW.
+                approvals._audit(owner, "action_denied",
+                                 {"action": action, "reason": "would_run_without_approval"})
+                answer = {"decision": "deny", "reason": "would_run_without_approval"}
             else:
                 answer = approvals.submit(owner, action, call.args)
             if answer["decision"] == "ask":
@@ -158,4 +163,4 @@ def run(owner, history):
                 results.append((call, {"saved": False,
                                        "error": answer.get("reason") or answer.get("error")}))
         if ids:  # stop here: the reply is ours, not the model's
-            return _proposed(lines, len(ids) + sum(c.name == "list_open_tasks" for c in turn.calls) < len(turn.calls)), ids, total
+            return _proposed(lines, refused or len(ids) + sum(c.name == "list_open_tasks" for c in turn.calls) < len(turn.calls)), ids, total
