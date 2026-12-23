@@ -29,7 +29,9 @@ let accessToken = null; // memory only, gone when the app closes
 function show(signedIn) {
   signin.hidden = signedIn;
   signout.hidden = !signedIn;
-  statusLine.textContent = signedIn ? "Signed in. Chat comes next." : "Please sign in.";
+  chat.hidden = !signedIn;
+  if (!signedIn) newChat();
+  statusLine.textContent = signedIn ? "" : "Please sign in.";
 }
 
 // One tab at a time: two refreshes with the same token would revoke this phone.
@@ -75,6 +77,54 @@ signout.addEventListener("click", async () => {
   if (reply && reply.ok) show(false);
   else statusLine.textContent = "Could not sign out. Try again.";
 });
+
+const chat = document.getElementById("chat");
+const chatLog = document.getElementById("log");
+const composer = document.getElementById("composer");
+const box = document.getElementById("message");
+const send = document.getElementById("send");
+let conversationId = null;
+
+function newChat() {
+  conversationId = null;
+  chatLog.replaceChildren();
+}
+
+function addLine(text, who) {
+  const line = document.createElement("p");
+  line.textContent = text; // never innerHTML: replies are shown as plain text
+  line.className = who;
+  chatLog.append(line);
+  line.scrollIntoView({ block: "nearest" });
+}
+
+composer.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = box.value.trim();
+  if (!text || send.disabled) return;
+  send.disabled = true;
+  addLine(text, "me");
+  box.value = "";
+  statusLine.textContent = "Ibrahim is thinking…";
+  const post = (body) => fetch("/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+    body: JSON.stringify(body),
+  });
+  const renew = () => resume().then(() => accessToken !== null, () => false);
+  const result = await sendMessage(post, renew, text, conversationId);
+  send.disabled = false;
+  statusLine.textContent = result.error || "";
+  if (result.error) {
+    box.value = text; // keep what was typed
+    if (result.signedOut) show(false);
+  } else {
+    conversationId = result.conversationId;
+    addLine(result.reply, "them");
+  }
+});
+
+document.getElementById("newchat").addEventListener("click", newChat);
 
 retry.addEventListener("click", connect);
 connect();

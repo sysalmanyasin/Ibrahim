@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ibrahim</title>
 <link rel="stylesheet" href="/web/app.css">
+<script src="/web/send.js" defer></script>
 <script src="/web/app.js" defer></script>
 </head>
 <body>
@@ -17,6 +18,14 @@
 <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button>
 </form>
+<section id="chat" hidden>
+<div id="log" aria-live="polite"></div>
+<form id="composer">
+<textarea id="message" rows="2" aria-label="Message Ibrahim" placeholder="Message Ibrahim" required></textarea>
+<button id="send">Send</button>
+</form>
+<button id="newchat" type="button">New chat</button>
+</section>
 <button id="signout" type="button" hidden>Sign out this phone</button>
 </main>
 </body>
