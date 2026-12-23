@@ -13,21 +13,21 @@
   color-scheme: light;
   --bg: #FFFFFF; --side: #F7F7F8; --field: #FFFFFF; --soft: #F1F1F3;
   --ink: #1B1B1D; --muted: #65656C; --line: #E3E3E7;
-  --primary: #1B1B1D; --on-primary: #FFFFFF; --mark: #4A7A00; --danger: #B3261E;
+  --primary: #3F6B00; --on-primary: #FFFFFF; --mark: #4A7A00; --danger: #B3261E; --edge: #84848C; --me: #EDF4E0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #1F1F20; --side: #171718; --field: #2B2B2D; --soft: #2F2F31;
     --ink: #ECECEE; --muted: #A5A5AC; --line: #3A3A3D;
-    --primary: #A6EE1F; --on-primary: #121A00; --mark: #A6EE1F; --danger: #FF8A80;
+    --primary: #A6EE1F; --on-primary: #121A00; --mark: #A6EE1F; --danger: #FF8A80; --edge: #7C7C84; --me: #2E3522;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #1F1F20; --side: #171718; --field: #2B2B2D; --soft: #2F2F31;
   --ink: #ECECEE; --muted: #A5A5AC; --line: #3A3A3D;
-  --primary: #A6EE1F; --on-primary: #121A00; --mark: #A6EE1F; --danger: #FF8A80;
+  --primary: #A6EE1F; --on-primary: #121A00; --mark: #A6EE1F; --danger: #FF8A80; --edge: #7C7C84; --me: #2E3522;
 }
 
 * { box-sizing: border-box; }
@@ -50,39 +50,62 @@ button.danger { color: var(--danger); }
 button.icon { position: relative; display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 50%; }
 button.icon:active, button.row:active { background: var(--soft); }
 input, select, textarea { font: inherit; color: var(--ink); }
-input { display: block; width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
-select { min-height: 40px; max-width: 100%; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px;
+input { display: block; width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); }
+select { min-height: 40px; max-width: 100%; padding: 0 30px 0 12px; border: 1px solid var(--edge); border-radius: 10px; font-size: 14px;
   appearance: none; background: var(--field) linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 15px) 55% / 5px 5px no-repeat; }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size: 5px 5px; }
 
 #bar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top, 0px) 8px 0; }
-#heading { flex: 1; display: flex; justify-content: center; min-width: 0; }
+#heading { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0; }
+#title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#category { min-height: 28px; border: 0; background-color: transparent; color: var(--muted); font-size: 13px; }
 #dot { position: absolute; top: 8px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
 
 #scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .column { display: flex; flex-direction: column; width: 100%; max-width: 720px; min-height: 100%; margin: 0 auto; padding: 0 16px; }
 #chat { flex: 1; display: flex; flex-direction: column; padding: 8px 0 16px; }
 
-#welcome { margin: auto; text-align: center; }
-#welcome img { display: block; margin: 0 auto 16px; }
+/* Today: what needs the owner now, then a quick way to add more. */
+#welcome { display: flex; flex-direction: column; gap: 20px; padding-top: 8px; }
+#greeting { display: flex; align-items: center; gap: 14px; }
+#greeting h2 { line-height: 1.3; }
+#agenda { display: flex; flex-direction: column; }
+#agenda h3, #panel h3 { margin-top: 18px; font-size: 14px; color: var(--muted); }
+h3.overdue, #agenda h3.overdue, #panel h3.overdue { color: var(--danger); }
+.entry { display: flex; align-items: center; gap: 12px; }
+.entry p { min-width: 0; }
+.entry > p:first-child { font-weight: 500; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; }
+.entry p { grid-column: 1; }
+.entry button { grid-column: 2; grid-row: 1 / span 3; }
+.entry.overdue .meta:nth-of-type(2) { color: var(--danger); }
+button.waiting { width: 100%; border-color: var(--mark); background: var(--me); text-align: left; }
+button.plan { align-self: flex-start; margin-top: 14px; border-color: var(--mark); color: var(--mark); }
+#add { display: flex; flex-direction: column; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+#add label { font-size: 14px; }
+#add .actions { margin-top: 4px; }
 
 #log { display: flex; flex-direction: column; gap: 20px; }
 #log p { white-space: pre-wrap; overflow-wrap: anywhere; }
-#log .me { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; background: var(--soft); }
+#log .me { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 20px; background: var(--me); }
 #log p[lang="ur"], #message[lang="ur"] { line-height: 2.3; }
 
 #foot { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 #status { padding: 6px 8px; color: var(--muted); font-size: 14px; text-align: center; }
 #status:empty { padding: 0; }
 #retry { display: block; margin: 8px auto; }
-#composer { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 18px; border: 1px solid var(--line); border-radius: 28px; background: var(--field); }
-#composer:focus-within { border-color: var(--muted); }
+#composer { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 18px; border: 1px solid var(--edge); border-radius: 28px; background: var(--field); }
+#composer:focus-within { border-color: var(--mark); }
 #message { flex: 1; min-width: 0; max-height: 160px; padding: 9px 0; border: 0; outline: 0; background: transparent; resize: none; line-height: 1.6; }
 #send { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; }
 #send:disabled { border-color: var(--soft); background: var(--soft); color: var(--muted); opacity: 1; }
 
-/* Sign-in: one centred column, the status line directly under it. */
+/* Sign-in: one centred column, the status line directly under it.
+   It is always black, so the official logo blends in without being cropped. */
+body.out { color-scheme: dark; --bg: #000000; --field: #161617; --ink: #ECECEE; --muted: #A5A5AC;
+  --primary: #A6EE1F; --on-primary: #121A00; --mark: #A6EE1F; --danger: #FF8A80; --edge: #6E6E76;
+  background: var(--bg); color: var(--ink); }
 body.out main { justify-content: center; }
 body.out #scroll { flex: 0 1 auto; }
 body.out .column { min-height: 0; max-width: 380px; }

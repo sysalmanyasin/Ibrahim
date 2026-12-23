@@ -1,6 +1,6 @@
 "use strict";
 // Only these exact app files are ever stored. Everything else goes straight to the network.
-const SHELL = ["/", "/web/app.css", "/web/app.js", "/web/send.js", "/web/format.js",
+const SHELL = ["/", "/web/app.css", "/web/app.js", "/web/send.js", "/web/format.js", "/web/today.js",
   "/web/fonts/inter.woff2", "/web/fonts/inter-ext.woff2", "/web/fonts/urdu.woff2", "/web/fonts/urdu-bold.woff2",
   "/web/brand/avatar.png", "/web/brand/logo-512.png"];
 
