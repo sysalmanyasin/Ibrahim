@@ -106,6 +106,17 @@ def send(subscription, title, body):
     })
 
 
+def deliver(device_filters, subscription, title, body):
+    """Send to one device; True if the push service took it."""
+    status = send(subscription, title, body)
+    if status in (404, 410):  # the phone dropped this subscription: forget it
+        db.update("devices", device_filters, {"push_subscription": None})
+    if status is None or not 200 <= status < 300:
+        log.warning("push failed status=%s", status)
+        return False
+    return True
+
+
 def _own(owner):
     return {"id": f"eq.{owner['device_id']}", "user_id": f"eq.{owner['user_id']}",
             "revoked_at": "is.null"}
@@ -129,10 +140,6 @@ def test_notification(owner=Depends(auth.require_owner)):
     subscription = rows[0].get("push_subscription") if rows else None
     if not subscription:
         raise HTTPException(status_code=409, detail="Notifications are not on for this phone")
-    status = send(subscription, "Ibrahim", "Notifications are working.")
-    if status in (404, 410):  # the phone dropped this subscription: forget it
-        db.update("devices", _own(owner), {"push_subscription": None})
-    if status is None or not 200 <= status < 300:
-        log.warning("push failed status=%s", status)
+    if not deliver(_own(owner), subscription, "Ibrahim", "Notifications are working."):
         raise HTTPException(status_code=502, detail="The notification could not be sent")
     return {"sent": True}

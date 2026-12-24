@@ -21,6 +21,12 @@ Where this file and `ROADMAP-V2.md` disagree about what is done, this file is ne
 - Deleting chats (not in the roadmap yet; must ask for confirmation).
 - Saved reminders do not notify the phone until Phase 6.
 
+## Phase 6: Reminders that reach you. IN PROGRESS
+
+- 6.1 (PR #31): notifications on; test notification received on the phone (it was silent).
+- 6.2: due reminders sent by push. Scheduler is Supabase `pg_cron`, not GitHub Actions (owner's decision, 24 Dec).
+- Still needed to finish: five real reminders within 10 minutes, one of them in battery saver.
+
 ## Next
 
-Phase 6: reminders that reach you.
+Finish Phase 6.

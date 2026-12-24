@@ -27,7 +27,7 @@ self.addEventListener("push", (event) => {
   let message = {};
   try { message = event.data.json(); } catch { /* still show something */ }
   event.waitUntil(self.registration.showNotification(message.title || "Ibrahim",
-    { body: message.body || "", icon: "/icons/192.png" }));
+    { body: message.body || "", icon: "/icons/192.png", vibrate: [200, 100, 200] }));
 });
 
 self.addEventListener("notificationclick", (event) => {
