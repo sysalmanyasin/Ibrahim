@@ -1,4 +1,5 @@
 """Owner-only auth: Supabase login proves who, backend tokens prove which device."""
+import base64
 import hashlib
 import hmac
 import logging
@@ -103,8 +104,17 @@ def _issue_access(user_id, device_id):
     return jwt.encode(claims, _token_secret(), algorithm="HS256")
 
 
-def _new_refresh(device_id):
-    token = f"{device_id}.{secrets.token_urlsafe(48)}"
+def _new_refresh(device_id, previous=None):
+    """A refresh token. The one that follows `previous` is always the same, so it
+    can be sent again if the reply carrying it was lost. Only the server can work it out.
+    """
+    if previous is None:
+        secret_part = secrets.token_urlsafe(48)
+    else:
+        digest = hmac.new(_token_secret().encode(), b"next-refresh:" + previous.encode(),
+                          hashlib.sha384).digest()
+        secret_part = base64.urlsafe_b64encode(digest).decode()
+    token = f"{device_id}.{secret_part}"
     expires = _now() + timedelta(days=REFRESH_TTL_DAYS)
     return token, _hash(token), expires.isoformat()
 
@@ -216,7 +226,17 @@ def login(req: LoginRequest, authorization: str | None = Header(default=None)):
 
 @router.post("/refresh", dependencies=[Depends(ratelimit.auth_limit)])
 def refresh(req: RefreshRequest):
-    device_id = req.refresh_token.split(".", 1)[0]
+    return rotate(req.refresh_token)
+
+
+def rotate(token, forgive_lost_reply=False):
+    """Swap a refresh token for the next one.
+
+    A token used twice revokes the device. With forgive_lost_reply (the web app),
+    the token just replaced is still accepted until its successor has been used,
+    and gets that same successor again.
+    """
+    device_id = token.split(".", 1)[0]
     try:
         uuid.UUID(device_id)
     except ValueError:
@@ -231,8 +251,11 @@ def refresh(req: RefreshRequest):
     if d["revoked_at"] is not None or not d["refresh_token_hash"]:
         _deny("refresh_denied", user_id=d["user_id"], device_id=device_id,
               detail={"reason": "revoked"})
-    old_hash = _hash(req.refresh_token)
-    if not hmac.compare_digest(d["refresh_token_hash"], old_hash):
+    old_hash = _hash(token)
+    new_refresh, new_hash, new_exp = _new_refresh(device_id, previous=token)
+    current = hmac.compare_digest(d["refresh_token_hash"], old_hash)
+    lost_reply = forgive_lost_reply and hmac.compare_digest(d["refresh_token_hash"], new_hash)
+    if not current and not lost_reply:
         _revoke(device_id, d["user_id"], "refresh_token_reuse")  # never skipped
         _deny()
     exp = d["refresh_expires_at"]
@@ -240,21 +263,22 @@ def refresh(req: RefreshRequest):
         _deny("refresh_denied", user_id=d["user_id"], device_id=device_id,
               detail={"reason": "expired"})
 
-    new_refresh, new_hash, new_exp = _new_refresh(device_id)
-    body = _tokens(d["user_id"], device_id, new_refresh)
-    rotated = db.update("devices", {
-        "id": f"eq.{device_id}",
-        "refresh_token_hash": f"eq.{old_hash}",
-        "revoked_at": "is.null",
-    }, {
-        "refresh_token_hash": new_hash,
-        "refresh_expires_at": new_exp,
-        "last_seen_at": _now().isoformat(),
-    })
-    if not rotated:
-        raise _unauthorized()
-    db.audit("refresh_ok", user_id=d["user_id"], device_id=device_id)
-    return body
+    result = _tokens(d["user_id"], device_id, new_refresh)
+    if current:
+        rotated = db.update("devices", {
+            "id": f"eq.{device_id}",
+            "refresh_token_hash": f"eq.{old_hash}",
+            "revoked_at": "is.null",
+        }, {
+            "refresh_token_hash": new_hash,
+            "refresh_expires_at": new_exp,
+            "last_seen_at": _now().isoformat(),
+        })
+        if not rotated:
+            raise _unauthorized()
+    db.audit("refresh_ok", user_id=d["user_id"], device_id=device_id,
+             detail=None if current else {"reason": "lost_reply"})
+    return result
 
 
 @router.get("/me")

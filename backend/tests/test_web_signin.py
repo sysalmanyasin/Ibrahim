@@ -48,3 +48,44 @@ def test_config_and_csp_allow_only_our_supabase(client, monkeypatch):
     assert r.json() == {"supabase_url": "https://example.supabase.co",
                         "publishable_key": "sb_publishable_test"}
     assert "connect-src 'self' https://example.supabase.co;" in r.headers["content-security-policy"]
+
+
+# Staying signed in: the phone can miss the reply that carries the new cookie
+# (weak signal, app closed, server waking). It then sends the old one again.
+
+def _cookie_from(client, headers):
+    r = client.post("/auth/web/refresh", headers=headers)
+    assert r.status_code == 200
+    return {**H, "Cookie": r.headers["set-cookie"].split(";")[0]}
+
+
+def test_a_lost_reply_does_not_sign_the_phone_out(client, fake_db):
+    device_id, old = _signed_in(fake_db)
+    first = _cookie_from(client, old)   # this reply never reaches the phone
+    again = _cookie_from(client, old)
+    assert again == first
+    assert _cookie_from(client, again) != again
+    assert fake_db.device(device_id)["revoked_at"] is None
+
+
+def test_a_token_two_steps_old_still_signs_the_device_out(client, fake_db):
+    device_id, old = _signed_in(fake_db)
+    _cookie_from(client, _cookie_from(client, old))
+    assert client.post("/auth/web/refresh", headers=old).status_code == 401
+    assert fake_db.device(device_id)["revoked_at"] is not None
+
+
+def test_a_lost_reply_cannot_revive_a_removed_or_expired_phone(client, fake_db):
+    for change in ({"revoked_at": "2026-01-01T00:00:00+00:00"},
+                   {"refresh_expires_at": "2026-01-01T00:00:00+00:00"}):
+        device_id, old = _signed_in(fake_db)
+        _cookie_from(client, old)
+        fake_db.device(device_id).update(change)
+        assert client.post("/auth/web/refresh", headers=old).status_code == 401
+
+
+def test_sign_out_works_after_a_lost_reply(client, fake_db):
+    device_id, old = _signed_in(fake_db)
+    _cookie_from(client, old)
+    assert client.post("/auth/web/logout", headers=old).status_code == 200
+    assert fake_db.device(device_id)["revoked_at"] is not None
