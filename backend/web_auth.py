@@ -24,7 +24,8 @@ def _keep(response, tokens):
 
 
 def _rotate(token):
-    return auth.refresh(auth.RefreshRequest(refresh_token=token or "-" * 20))
+    req = auth.RefreshRequest(refresh_token=token or "-" * 20)
+    return auth.rotate(req.refresh_token, forgive_lost_reply=True)
 
 
 guards = [Depends(_from_app), Depends(ratelimit.auth_limit)]

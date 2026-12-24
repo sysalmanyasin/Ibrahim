@@ -20,7 +20,7 @@ Where this file and `ROADMAP-V2.md` disagree about what is done, this file is ne
 - Approval cards are not redrawn when a chat is opened again. They stay under Approvals.
 - Deleting chats (not in the roadmap yet; must ask for confirmation).
 - Tasks with a due time do not notify (owner to decide whether they should). On the form, “Add task” is highlighted, so a reminder is easy to save as a task by mistake.
-- The test notification was silent; not yet confirmed whether reminders make a sound.
+- The first test notification was silent. Sound confirmed by the owner on 24 Dec at 21:35.
 
 ## Phase 6: Reminders that reach you. IN PROGRESS
 
@@ -28,6 +28,14 @@ Where this file and `ROADMAP-V2.md` disagree about what is done, this file is ne
 - 6.2 (PR #32): due reminders sent by push, live. Scheduler is Supabase `pg_cron` every 5 minutes, not GitHub Actions (owner's decision, 24 Dec).
 - 1 of 5 test reminders arrived on time (13:35, 24 Dec).
 - Still needed to finish: five real reminders within 10 minutes, one of them in battery saver.
+
+## Stay signed in (fix, waiting for merge and a phone test)
+
+- 24 Dec, 18:36: the phone was signed out (`refresh_token_reuse`). The new sign-in had notifications off, so three reminders were not sent. Those three do not count towards Phase 6.
+- Likely cause (not proven): the reply carrying the new sign-in cookie never reached the phone.
+- Fix: the web app may send the previous token again until the newer one has been used. A token two steps old still revokes the phone. No database change.
+- Trade-off: a copied previous token would also be accepted until the newer one is used. `/auth/refresh` (not used by the web app) stays strict.
+- Not fixed yet: after any new sign-in, notifications must be turned on again by hand.
 
 ## Next
 
