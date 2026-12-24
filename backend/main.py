@@ -18,6 +18,7 @@ import history as chat_history
 import icons
 import httpguard
 import policy
+import push
 import reminders
 import tasks
 import web_auth
@@ -45,6 +46,7 @@ app.include_router(chat_history.router)
 app.include_router(approvals.router)
 app.include_router(tasks.router)
 app.include_router(reminders.router)
+app.include_router(push.router)
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
