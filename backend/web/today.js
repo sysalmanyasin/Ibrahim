@@ -14,4 +14,20 @@ const karachiIso = (local) => (local ? local + ":00+05:00" : null);
 const planMessage = (items) => "Help me plan my day. These are due:\n"
   + items.map((i) => "- " + i.title + " (" + i.when + ")").join("\n");
 
-if (typeof module !== "undefined") module.exports = { dueGroup, karachiIso, planMessage };
+// A list row only needs enough to tell the day. Approval cards keep the full date.
+function shortWhen(value, now = new Date()) {
+  if (!value) return "";
+  const date = new Date(value);
+  const zone = { timeZone: "Asia/Karachi" };
+  const time = date.toLocaleTimeString("en-GB", { ...zone, hour: "2-digit", minute: "2-digit" });
+  const day = karachiDay(date);
+  if (day === karachiDay(now)) return "Today " + time;
+  if (day === karachiDay(now.getTime() + 86400000)) return "Tomorrow " + time;
+  const part = (options) => date.toLocaleDateString("en-GB", { ...zone, ...options });
+  const sameYear = day.slice(0, 4) === karachiDay(now).slice(0, 4);
+  const text = sameYear ? part({ weekday: "short" }) + " " + part({ day: "numeric", month: "short" })
+    : part({ day: "numeric", month: "short", year: "numeric" });
+  return text + ", " + time;
+}
+
+if (typeof module !== "undefined") module.exports = { dueGroup, karachiIso, planMessage, shortWhen };
