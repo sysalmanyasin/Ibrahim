@@ -1,5 +1,5 @@
 # Exact versions that the tests were run against on 21 Dec 2026 (Python 3.11, 3.12, 3.13).
-# Direct dependencies: fastapi, uvicorn, google-genai, PyJWT[crypto], httpx.
+# Direct dependencies: fastapi, uvicorn, google-genai, PyJWT[crypto], httpx, http-ece.
 # Everything else below is pulled in by those. Do not edit by hand:
 # updating is its own small step (see "Updating dependencies" in README.md).
 annotated-doc==0.0.7
@@ -17,6 +17,7 @@ google-genai==3.12.0
 h11==0.16.0
 httpcore==1.0.9
 httpcore2==2.18.1
+http-ece==1.2.3
 httpx==0.29.0
 httpx2==2.18.1
 idna==3.22
