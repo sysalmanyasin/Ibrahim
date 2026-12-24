@@ -32,9 +32,9 @@ A private, single-owner personal AI assistant that you own. One central assistan
 | 1 | Make the repo trustworthy | Green tick on every change, README, full DB recreate | DONE 21 Dec 2026 |
 | 2 | Close backend gaps | Safe to put online | DONE 21 Dec 2026 |
 | 3 | Put the backend online | Ibrahim reachable from your phone browser | DONE 22 Dec 2026 (online; one known limit carried to Phase 4 step 0) |
-| 4 | Phone web app (PWA) | Login, chat, approvals on your A71 home screen | Medium |
-| 5 | Agent loop v1 | Chat can *propose* a task or reminder, and you approve it | Medium |
-| 6 | Reminders that reach you | Phone notification at the reminder time | Medium |
+| 4 | Phone web app (PWA) | Login, chat, approvals on your A71 home screen | DONE 24 Dec 2026 (owner’s decision) |
+| 5 | Agent loop v1 | Chat can *propose* a task or reminder, and you approve it | DONE 24 Dec 2026 (owner’s decision) |
+| 6 | Reminders that reach you | Phone notification at the reminder time | IN PROGRESS (live; 1 of 5 test reminders) |
 | | **Version 1 checkpoint** | **Use it daily for 2 to 4 weeks** | |
 | 7 | Safety net | Backup, restore test, kill switch, cost cap, health check | Medium |
 | 8 | Memory v1 | Ibrahim remembers what you ask it to | Medium |
@@ -158,7 +158,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 8. **Test:** Install it. Log in. Send a message. Turn on airplane mode: the app shows a clear "offline" message. Log in on a second browser: the devices list shows two devices; revoke one and confirm it is logged out.
 9. **Before next:** You used it from the home screen icon for 3 days without needing Codespaces.
 
-**Status, 23 Dec 2026: merged (PR #24) and live; the 3 days of use are still open.**
+**Status, 24 Dec 2026: DONE (owner’s decision).** Merged (PR #24) and live. Marked done before the 3 days of use had passed. The notes below date from 23 Dec; `STATUS.md` has the owner’s later notes.
 - Proven on the Galaxy A71: sign-in, chat in English and Urdu (right to left), home screen install, offline screen, removing devices (checked in the database).
 - Login limit: a forged visitor header is refused by Cloudflare (403), and the live limit check blocked at attempt 11. The app logs no addresses, so per-visitor counting is not fully proven.
 - Two independent reviews ran; their serious findings were fixed. The fixes themselves were not independently reviewed.
@@ -166,7 +166,7 @@ A private, single-owner personal AI assistant that you own. One central assistan
 
 ## Phase 5: Agent loop v1 (the key milestone)
 
-**Status 23 Dec 2026:** built on branch `phase5-agent-loop`, not merged. Owner chose to build alongside the Phase 4 three days of use; merge after they are done. Tested with a fake model only: the first real Gemini tool call happens after deploy. Proposal replies are written by code; other model text cannot be checked by code, so the approval card is the only proof that something will be saved. Code-written replies are English only.
+**Status, 24 Dec 2026: DONE (owner’s decision).** Merged (PR #27), live, and tested on the phone with real Gemini: 3 reminders and 1 cancellation approved, 2 proposals rejected (fewer approvals than item 9 asks; accepted by the owner). No task has yet been approved from chat on the live app. Proposal replies are written by code; other model text cannot be checked by code, so the approval card is the only proof that something will be saved. Code-written replies are English only.
 
 1. **Building:** Let the model *propose* actions. (5.1) Tell Gemini about one read-only tool (list my open tasks) and let it use it. (5.2) Let it propose `task.create`: it goes to `approvals.submit`, appears in your Approvals screen, and only runs after you tap Approve. (5.3) Same for `reminder.create`. (5.4) Safety limits: at most 3 tool steps per message, a time limit, every proposal and result audited, nothing runs without a registered action.
 2. **Why:** This connects the approval engine you built to the chat. Today it has never handled a real action (0 rows in the live `approvals` table).
@@ -179,6 +179,16 @@ A private, single-owner personal AI assistant that you own. One central assistan
 9. **Before next:** Five real actions proposed, approved and executed on the phone, and two rejected. Audit log shows each.
 
 ## Phase 6: Reminders that reach you
+
+**Status, 24 Dec 2026: built and live; testing.**
+- 6.1 (PR #31): Menu → Notifications turns them on and sends a test. Web push, encrypted for the phone.
+- 6.2 (PR #32): `POST /jobs/due-reminders` sends due reminders once each. A failed send is retried; anything over 24 hours late is skipped.
+- Changed from the plan below: the scheduler is Supabase `pg_cron` + `pg_net`, not GitHub Actions (owner’s decision), because GitHub’s scheduled jobs can be delayed or dropped. It runs every 5 minutes, so expect up to about 5 minutes’ delay.
+- The calls keep the free Render service awake: about 744 of its 750 free hours a month. A second free service in the same workspace would use them up.
+- The job’s password was generated inside the database (`job_secrets`); nobody types or stores it anywhere else.
+- To stop all reminder sending: `select cron.unschedule('ibrahim-due-reminders');`
+- Test 1 (24 Dec): set for 13:35, sent 1 second later, seen on the A71. Four more needed, one in battery saver.
+- Only reminders notify. A task with a due time does not.
 
 1. **Building:** Phone notifications at the reminder time, using web push from the backend. A small scheduled job in GitHub Actions calls a protected endpoint every 5 minutes, which wakes the free server and sends any due reminders.
 2. **Why:** Stored reminders that never fire are useless. A sleeping free server cannot watch the clock itself.
