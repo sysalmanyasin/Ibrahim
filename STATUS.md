@@ -19,14 +19,18 @@ Where this file and `ROADMAP-V2.md` disagree about what is done, this file is ne
 
 - Approval cards are not redrawn when a chat is opened again. They stay under Approvals.
 - Deleting chats (not in the roadmap yet; must ask for confirmation).
-- Saved reminders do not notify the phone until Phase 6.
+- Tasks with a due time do not notify (owner to decide whether they should). On the form, “Add task” is highlighted, so a reminder is easy to save as a task by mistake.
+- The test notification was silent; not yet confirmed whether reminders make a sound.
 
 ## Phase 6: Reminders that reach you. IN PROGRESS
 
 - 6.1 (PR #31): notifications on; test notification received on the phone (it was silent).
-- 6.2: due reminders sent by push. Scheduler is Supabase `pg_cron`, not GitHub Actions (owner's decision, 24 Dec).
+- 6.2 (PR #32): due reminders sent by push, live. Scheduler is Supabase `pg_cron` every 5 minutes, not GitHub Actions (owner's decision, 24 Dec).
+- 1 of 5 test reminders arrived on time (13:35, 24 Dec).
 - Still needed to finish: five real reminders within 10 minutes, one of them in battery saver.
 
 ## Next
 
-Finish Phase 6.
+1. Four more reminders, at least one with battery saver on; note the delay.
+2. Then the Version 1 checkpoint: use Ibrahim daily for 2 to 4 weeks and note what annoys or breaks.
+3. Then Phase 7: safety net.

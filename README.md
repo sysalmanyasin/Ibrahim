@@ -2,7 +2,7 @@
 
 A private personal AI assistant. One owner, one assistant. Anything that matters (changing data, money, deleting, sending messages) must wait for the owner's approval.
 
-**Status: early foundation. Not usable as an assistant yet.** See "What works today" below.
+**Status: online and usable from a phone.** Version 1 is nearly complete; current progress is in [STATUS.md](STATUS.md).
 
 ## Plan
 
@@ -16,14 +16,15 @@ A private personal AI assistant. One owner, one assistant. Anything that matters
 | Owner login with per-device tokens (revoke a device, reuse of an old token is detected) | Works, tested |
 | Chat with the AI model (Gemini), conversations saved in the database | Works |
 | Approval engine: every risky action waits for the owner's yes, with expiry, a tamper check and an audit trail | Built and tested |
-| Tasks and reminders (create and complete or cancel, through approval) | Built and tested. Reminders are stored but never delivered yet |
-| Hosting on Render (free): blueprint, start command with safe proxy settings, live checks for a hosted address | Online (Phase 3, 22 Dec 2026). Known limit: the login limit counts per Cloudflare edge address, not per visitor; fixed first in Phase 4. See [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md) |
+| Tasks and reminders (create and complete or cancel, through approval) | Built and tested. Reminders arrive as phone notifications (Phase 6, in testing) |
+| Phone web app: chat, approvals, tasks and reminders, install to home screen | Works (Phase 4) |
+| Chat can propose a task or reminder, which you approve | Works (Phase 5) |
+| Hosting on Render (free): blueprint, start command with safe proxy settings, live checks for a hosted address | Online (Phase 3, 22 Dec 2026). Known limit: the login limit counts per Cloudflare edge address, not per visitor. See [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md) |
 
 ## What does not work yet
 
-- The chat cannot propose actions yet, so the approval engine is not connected to it (Phase 5).
-- There is no phone app yet (Phase 4). The backend is online (Phase 3) and can be tested from a browser or `live_check.py`; see [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
-- Reminders are not delivered to the phone (Phase 6).
+- Tasks with a due time do not notify; only reminders do.
+- Chats cannot be deleted.
 - No memory, web research, voice, or integrations yet.
 
 ## How it is built
@@ -40,7 +41,7 @@ Ibrahim-AI has two approved, canonical visual assets. Use these exact files; do 
 - **Official logo:** [`assets/branding/ibrahim-logo.png`](assets/branding/ibrahim-logo.png) — use for project identity, documentation, and (when a frontend exists) application headers and welcome/login surfaces.
 - **Official assistant avatar:** [`assets/branding/ibrahim-avatar.png`](assets/branding/ibrahim-avatar.png) — use for assistant identity/profile and (when a chat frontend exists) assistant messages.
 
-See [`assets/branding/README.md`](assets/branding/README.md) for asset details and usage rules. There is currently no frontend application in this repository, so this change installs the approved source assets and documents their intended use without inventing a frontend or changing backend behaviour.
+See [`assets/branding/README.md`](assets/branding/README.md) for asset details and usage rules. The web app in `backend/web/` uses copies of these.
 
 ## Run the tests
 
@@ -52,7 +53,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Expected: all tests pass (261 at the time of writing).
+Expected: all tests pass (344 at the time of writing).
 
 ## Automatic checks
 
@@ -61,6 +62,12 @@ Every pull request, and every change to `main`, runs the same tests on GitHub (`
 ## Database files
 
 `backend/migrations/` holds the SQL for every table, in date order. The first five files, run on an empty Postgres database, give the same structure as the live Ibrahim-AI database (compared on 21 Dec 2026: tables, columns, indexes, constraints, security switches and the append-only audit triggers). `20261221_phase2_usage_monthly.sql` adds the monthly usage table; it is applied to Supabase as a separate step that needs the owner's approval, and must be applied before a backend that reads it is run. One data step, linking the owner's login, is shown as a comment in `20261219_phase2_owner_auth_link.sql` so that no account id is published. A full restore procedure comes in Phase 7.
+
+Each Phase 6 file is applied separately, with the owner's approval; `20261224_phase62_scheduler.sql` only after the code is live.
+
+## Notifications and reminders
+
+On the phone, open Menu → Notifications and allow them. Supabase then calls the server every 5 minutes and due reminders are pushed to the phone. No new key is needed: the push signing key is derived from `IBRAHIM_TOKEN_SECRET`, so if that secret changes, tap Notifications again.
 
 ## Updating dependencies
 
@@ -99,7 +106,7 @@ Check `http://127.0.0.1:8000/health`. An end-to-end check against the real datab
 
 `render.yaml` describes one free Render web service. The step-by-step phone guide, the settings to enter, the checks to run and the honest limits (sleeps after 15 idle minutes, temporary disk, free-tier hours) are in [docs/PHASE3-DEPLOY.md](docs/PHASE3-DEPLOY.md).
 
-The server is started with `--proxy-headers` and `--forwarded-allow-ips` limited to Render's private network (never `*`, never a public range), and one worker, so a header sent from outside cannot fake a visitor's address. `backend/tests/test_deploy_config.py` proves that. **Measured after deploying:** Render's front door ends the list with a Cloudflare address, so the limit counts per Cloudflare edge address, not per real visitor. That fails safe but is weaker than designed; the fix is the first task of Phase 4.
+The server is started with `--proxy-headers` and `--forwarded-allow-ips` limited to Render's private network (never `*`, never a public range), and one worker, so a header sent from outside cannot fake a visitor's address. `backend/tests/test_deploy_config.py` proves that. **Measured after deploying:** Render's front door ends the list with a Cloudflare address, so the limit counts per Cloudflare edge address, not per real visitor. That fails safe but is weaker than designed; see the Phase 4 notes in the roadmap.
 
 Checks against the hosted address (the address must be `https://`):
 
